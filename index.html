@@ -245,6 +245,10 @@ textarea.plain{width:100%;border:0;outline:none;resize:vertical;background:#faf9
 .opts input[type=date],.opts input[type=time],.opts input[type=number]{border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .subs div{display:flex;align-items:center;gap:8px;padding:4px 0}
 .subs input[type=text]{flex:1;border:0;border-bottom:1px solid var(--line);padding:6px 0;outline:none}
+.sync{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px;margin:-4px 0 8px}
+.sync i{width:7px;height:7px;border-radius:50%;background:#b9bcc3}
+.sync.ok i{background:#5f9b72}.sync.syncing i{background:#c9a13b}.sync.err i,.sync.offline i{background:var(--red)}
+.authf{display:flex;flex-direction:column;gap:10px;max-width:380px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:200;opacity:0;transition:.25s;pointer-events:none}
 .toast.on{opacity:1}
 
@@ -282,6 +286,7 @@ textarea.plain{width:100%;border:0;outline:none;resize:vertical;background:#faf9
 <div id="modal"><div class="mbox" id="mbox"></div></div>
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* ================= 工具 ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -309,6 +314,7 @@ const DB = {
     this.d._updated = Date.now();
     try { localStorage.setItem(DB_KEY, JSON.stringify(this.d)); }
     catch (e) { toast('儲存空間已滿，請到設定匯出備份'); }
+    if (typeof Sync !== 'undefined') Sync.touch();
   }
 };
 const saveLater = debounce(() => DB.save(), 400);
@@ -418,7 +424,7 @@ const IC = {
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
 function renderNav() {
   const it = (v, ic, label, cls = '') => `<button class="nb ${cls} ${S.view === v ? 'on' : ''}" data-nav="${v}">${svg(ic)}<span>${label}</span></button>`;
-  $('#nav').innerHTML = `<div class="brand">手帳</div>
+  $('#nav').innerHTML = `<div class="brand">手帳</div><button class="sync ${Sync.status}" data-nav="settings" id="syncb">${syncBadge()}</button>
     <button class="nb quick" data-act="quicknote">${svg('quick')}<span>隨記</span></button>
     <button class="nb quick" data-act="newtodo">${svg('todo')}<span>+TO-DO</span></button>
     <div class="sep"></div>
@@ -877,12 +883,119 @@ function openNote(id) {
   window.addEventListener('resize', fit); fit();
 }
 
+/* ================= 雲端同步（Supabase） ================= */
+const SB_URL = 'https://skgnunlrkaktqtraqbyf.supabase.co';
+const SB_KEY = 'sb_publishable_6oK3YXYTu6T3kk6n5a4Lrw_5Smk7BkE';
+const SYNC_KEY = 'techo-sync';
+let sb = null;
+try { sb = window.supabase.createClient(SB_URL, SB_KEY); } catch (e) { console.warn('supabase 載入失敗', e); }
+const STATUS = { off: '未登入', ok: '已同步', syncing: '同步中…', err: '同步失敗', offline: '離線中' };
+function syncBadge() { return `<i></i>${STATUS[Sync.status]}`; }
+const isEmptyData = d => !d.todos.length && !d.notes.length && !d.quick.length && !Object.keys(d.journal).length && !Object.values(d.memos).some(Boolean) && !d.habits.length;
+const Sync = {
+  user: null, status: 'off', busy: false,
+  meta: (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY) || '{}'); } catch { return {}; } })(),
+  saveMeta() { localStorage.setItem(SYNC_KEY, JSON.stringify(this.meta)); },
+  set(st) { this.status = st; const b = $('#syncb'); if (b) { b.className = 'sync ' + st; b.innerHTML = syncBadge(); } if (S.view === 'settings' && !$('.ed')) { const c = $('#syncstat'); if (c) c.textContent = STATUS[st] + (this.meta.at ? `（上次同步 ${new Date(this.meta.at).toLocaleString('zh-TW')}）` : ''); } },
+  touch() { this.meta.rev = (this.meta.rev || 0) + 1; this.meta.dirty = true; this.saveMeta(); if (this.user) this.later(); },
+  later: debounce(() => Sync.push(), 1500),
+  async init() {
+    if (!sb) return this.set('off');
+    const { data } = await sb.auth.getSession();
+    this.user = data.session?.user || null;
+    sb.auth.onAuthStateChange((ev, sess) => { this.user = sess?.user || null; if (!this.user) this.set('off'); });
+    if (this.user) await this.pull(); else this.set('off');
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && this.user) this.pull(); });
+    window.addEventListener('online', () => this.user && this.pull());
+  },
+  async remote() {
+    const { data, error } = await sb.from('planner_data').select('data,updated_at').eq('user_id', this.user.id).maybeSingle();
+    if (error) throw error; return data;
+  },
+  fail(e) { console.warn('sync', e); this.set(navigator.onLine ? 'err' : 'offline'); if (navigator.onLine && /relation|does not exist|schema cache/i.test(e?.message || '')) toast('雲端資料表還沒建立，請先在 Supabase 執行 SQL'); },
+  async pull() {
+    if (!this.user || this.busy) return;
+    this.busy = true; this.set('syncing');
+    try {
+      const r = await this.remote();
+      this.busy = false;
+      if (!r) return this.push(true);
+      if (r.updated_at === this.meta.remoteAt) return this.meta.dirty ? this.push(true) : this.set('ok');
+      if (this.meta.dirty && !isEmptyData(DB.d)) return this.conflict(r);
+      this.apply(r);
+    } catch (e) { this.busy = false; this.fail(e); }
+  },
+  apply(r) {
+    DB.d = Object.assign(DEFAULT(), r.data);
+    localStorage.setItem(DB_KEY, JSON.stringify(DB.d));
+    Object.assign(this.meta, { remoteAt: r.updated_at, dirty: false, at: Date.now() }); this.saveMeta();
+    this.set('ok');
+    const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+    if (!$('.ed') && !typing && !$('#modal.on')) render();
+  },
+  async push(force) {
+    if (!this.user) return;
+    if (this.busy) return this.later();
+    this.busy = true; this.set('syncing');
+    try {
+      if (!force) { const r = await this.remote(); if (r && r.updated_at !== this.meta.remoteAt) { this.busy = false; return this.pull(); } }
+      const rev = this.meta.rev;
+      const { data, error } = await sb.from('planner_data').upsert({ user_id: this.user.id, data: DB.d, updated_at: new Date().toISOString() }).select('updated_at').single();
+      if (error) throw error;
+      Object.assign(this.meta, { remoteAt: data.updated_at, at: Date.now(), dirty: this.meta.rev !== rev }); this.saveMeta();
+      this.busy = false; this.set('ok');
+      if (this.meta.dirty) this.later();
+    } catch (e) { this.busy = false; this.fail(e); }
+  },
+  conflict(r) {
+    this.set('err');
+    openModal(() => {
+      $('#mbox').innerHTML = `<div class="ch"><h3>雲端和這台裝置的資料不一樣</h3></div>
+        <p style="line-height:1.8">雲端的資料在 <b>${new Date(r.updated_at).toLocaleString('zh-TW')}</b> 被其他裝置更新過，而這台裝置也有還沒同步的修改。請選擇要保留哪一份：</p>
+        <div class="opts" style="flex-direction:column;align-items:stretch">
+          <button data-m="remote" class="on">使用雲端的資料（這台裝置未同步的修改會被取代）</button>
+          <button data-m="local">用這台裝置的資料覆蓋雲端</button>
+          <button data-m="backup">先匯出這台裝置的備份</button></div>`;
+    }, e => {
+      const m = e.target.closest('button')?.dataset.m;
+      if (m === 'remote') { closeModal(); this.apply(r); toast('已使用雲端資料'); }
+      if (m === 'local') { closeModal(); this.push(true); }
+      if (m === 'backup') exportBackup();
+    });
+  },
+  async signIn(email, password, signup) {
+    const fn = signup ? sb.auth.signUp({ email, password }) : sb.auth.signInWithPassword({ email, password });
+    const { data, error } = await fn;
+    if (error) throw error;
+    if (!data.session) throw new Error('需要 Email 確認：請到 Supabase 把 Confirm email 關掉');
+    this.user = data.session.user;
+    this.meta.remoteAt = null; this.saveMeta();
+    await this.pull();
+  },
+  async signOut() {
+    await sb.auth.signOut(); this.user = null;
+    localStorage.removeItem(DB_KEY); localStorage.removeItem(SYNC_KEY); this.meta = {};
+    DB.d = DEFAULT(); this.set('off'); render();
+  }
+};
+function exportBackup() { const blob = new Blob([JSON.stringify(DB.d)], { type: 'application/json' }); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `techo-backup-${today()}.json`; l.click(); URL.revokeObjectURL(u); }
+const AUTH_ERR = { 'Invalid login credentials': 'Email 或密碼錯誤', 'User already registered': '這個 Email 已經註冊過，請直接登入', 'Signups not allowed for this instance': '目前不開放註冊', 'Password should be at least 6 characters.': '密碼至少要 6 個字元', 'Email logins are disabled': 'Supabase 的 Email 登入沒有開啟（Sign In / Providers → Email）' };
+
 /* ================= 設定／備份 ================= */
 function viewSettings() {
   const size = (new Blob([localStorage.getItem(DB_KEY) || '']).size / 1024).toFixed(0);
+  const acct = !sb ? '<p class="muted">同步模組沒有載入，請確認網路連線後重新整理。</p>'
+    : Sync.user ? `<p style="margin-top:0">已登入：<b>${esc(Sync.user.email)}</b></p><p class="muted" id="syncstat">${STATUS[Sync.status]}${Sync.meta.at ? `（上次同步 ${new Date(Sync.meta.at).toLocaleString('zh-TW')}）` : ''}</p>
+        <div class="opts"><button class="pill dark" data-act="syncnow">立即同步</button><button class="pill" data-act="logout">登出</button></div>`
+    : `<p class="muted" style="margin-top:0">登入後，手機、平板、電腦的資料會自動同步。每台裝置都用同一組 Email 和密碼登入。</p>
+       <form class="authf" data-form="auth"><input class="field" name="email" type="email" autocomplete="email" placeholder="Email" required>
+       <input class="field" name="pw" type="password" autocomplete="current-password" placeholder="密碼（至少 6 個字元）" minlength="6" required>
+       <div class="opts"><button class="pill dark" name="mode" value="in">登入</button><button class="pill" name="mode" value="up">第一次使用：註冊</button></div>
+       <p class="muted" id="autherr" style="color:var(--red);margin:0"></p></form>`;
   return `<h1 class="serif" style="margin:0 0 18px">設定</h1>
+  <div class="card"><div class="label" style="margin-bottom:10px">帳號與同步</div>${acct}</div>
   <div class="card"><div class="label" style="margin-bottom:10px">備份</div>
-    <p class="muted" style="margin-top:0">目前資料只存在這台裝置的瀏覽器（約 ${size} KB）。雲端同步會在下一階段加入，在那之前請定期匯出備份。</p>
+    <p class="muted" style="margin-top:0">這台裝置上的資料約 ${size} KB。建議偶爾匯出一份備份。</p>
     <div class="opts"><button class="pill dark" data-act="export">匯出備份 (.json)</button><label class="pill" style="cursor:pointer">匯入備份<input type="file" accept=".json" id="imp" hidden></label></div></div>
   <div class="card"><div class="label" style="margin-bottom:10px">手寫</div>
     <label><input type="checkbox" data-act="fingerpan" ${DB.d.settings.fingerPan ? 'checked' : ''}> 手指用來移動畫面（使用 Apple Pencil 時建議開啟）</label></div>`;
@@ -892,6 +1005,14 @@ after.settings = () => {
     const f = e.target.files[0]; if (!f) return;
     try { const data = JSON.parse(await f.text()); if (!confirm('匯入會取代這台裝置上的全部資料，確定嗎？')) return; DB.d = Object.assign(DEFAULT(), data); DB.save(); toast('已匯入'); render(); }
     catch { toast('檔案格式不正確'); }
+  };
+  const f = $('[data-form=auth]');
+  if (f) f.onsubmit = async e => {
+    e.preventDefault();
+    const up = e.submitter?.value === 'up', err = $('#autherr'); err.textContent = '';
+    $$('button', f).forEach(b => b.disabled = true);
+    try { await Sync.signIn(f.email.value.trim(), f.pw.value, up); toast(up ? '註冊完成，已開始同步' : '已登入'); render(); }
+    catch (ex) { err.textContent = AUTH_ERR[ex.message] || ex.message; $$('button', f).forEach(b => b.disabled = false); }
   };
 };
 
@@ -945,7 +1066,9 @@ document.addEventListener('click', e => {
     brate: () => { const n = curNote(), v = +a.dataset.v; n.rating = n.rating === v ? 0 : v; touchNote(n); DB.save(); render(); },
     trydone: () => { const n = curNote(), it = n.tries[+a.dataset.i]; it.done = !it.done; touchNote(n); DB.save(); render(); },
     trytodo: () => { const n = curNote(), it = n.tries[+a.dataset.i]; if (!it.t) return; DB.d.todos.push(newTodo({ title: it.t, note: `來自讀書筆記《${n.title || '無標題'}》` })); DB.save(); toast('已加入今天的 TO-DO'); },
-    export: () => { const blob = new Blob([JSON.stringify(DB.d)], { type: 'application/json' }); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `techo-backup-${today()}.json`; l.click(); URL.revokeObjectURL(u); },
+    export: exportBackup,
+    syncnow: () => Sync.pull(),
+    logout: () => { if (confirm('登出後，這台裝置上的手帳資料會被清除（雲端上的資料會保留，重新登入就會回來）。確定登出嗎？')) Sync.signOut(); },
     fingerpan: () => { DB.d.settings.fingerPan = a.checked; DB.save(); },
   })[act]?.();
 });
@@ -988,6 +1111,7 @@ document.addEventListener('submit', e => {
 });
 setInterval(() => { if (S.view === 'week') { const n = $('.now'); if (n) n.style.top = (new Date().getHours() * 60 + new Date().getMinutes()) * 0.8 + 'px'; } }, 60000);
 render();
+Sync.init();
 </script>
 </body>
 </html>
