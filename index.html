@@ -250,6 +250,33 @@ textarea.plain{width:100%;border:0;outline:none;resize:vertical;background:#faf9
 .sync i{width:7px;height:7px;border-radius:50%;background:#b9bcc3}
 .sync.ok i{background:#5f9b72}.sync.syncing i{background:#c9a13b}.sync.err i,.sync.offline i{background:var(--red)}
 .authf{display:flex;flex-direction:column;gap:10px;max-width:380px}
+/* habits */
+.hchk{width:24px;height:24px;border-radius:7px;border:1.5px solid var(--muted);flex:none;display:grid;place-items:center;color:#fff;font-size:13px}
+.hchk.v1{background:linear-gradient(135deg,var(--hc) 50%,transparent 50%);border-color:var(--hc)}
+.hchk.v2{background:var(--hc);border-color:var(--hc)}
+.hchk.v2::after{content:"✓"}
+.cdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.hrow{display:grid;grid-template-columns:18px 1fr auto auto auto auto;gap:10px;align-items:center;margin-bottom:10px}
+.hrow input[type=text],.hrow select,.crow input[type=text]{border:1px solid var(--line);border-radius:12px;padding:11px 14px;background:#fafafb;outline:none;font-size:15px;min-width:0}
+.hrow select{padding:10px 12px}
+.htime{grid-column:2/-1;display:flex;gap:10px;align-items:center;margin:-2px 0 8px}
+.htime input{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fafafb}
+.crow{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.crow .sw{width:22px;height:22px}
+.mini{font-size:14px;color:var(--muted);padding:6px 4px}
+/* analysis */
+.rng{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.rng button{border:1px solid var(--line);border-radius:999px;padding:9px 20px;background:var(--panel);font-size:15px}
+.rng button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pnav{display:flex;align-items:center;justify-content:space-between;border:1px dashed var(--line);border-radius:18px;padding:12px 16px;margin-bottom:18px;color:var(--muted)}
+.hgrid{display:grid;align-items:center;gap:6px 6px}
+.hgrid .hd{text-align:center;font-size:12px;color:var(--muted);line-height:1.3}
+.hgrid .cell{height:26px;border-radius:7px;background:var(--soft)}
+.hgrid .nm{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:8px}
+.hgrid .nm small{font-family:ui-monospace,Menlo,monospace;color:var(--muted);margin-left:6px}
+.heat{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0 18px}
+.heat i{width:13px;height:13px;border-radius:3px;background:var(--soft)}
+@media (max-width:700px){.hrow{grid-template-columns:14px 1fr auto auto}.hrow .opt2{display:none}}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:200;opacity:0;transition:.25s;pointer-events:none}
 .toast.on{opacity:1}
 
@@ -308,7 +335,7 @@ const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = se
 /* ================= 資料（目前存在本機，之後接雲端同步） ================= */
 const DB_KEY = 'techo-v1';
 const DEFAULT = () => ({ todos: [], goals: {}, memos: {}, quick: [], habits: [], habitLog: {}, journal: {}, notes: [], weekPri: {},
-  settings: { areas: ['健康','工作・職涯','金錢・經濟','家人・伴侶','朋友・人際關係','學習・自我成長','興趣・閒暇','社會貢獻'], fingerPan: false } });
+  settings: { cats: [{ id: 'c1', name: '健康', color: '#b98a92' }, { id: 'c2', name: '工作', color: '#6f86a6' }, { id: 'c3', name: '生活', color: '#8aa38b' }, { id: 'c4', name: '學習', color: '#c2a067' }], areas: ['健康','工作・職涯','金錢・經濟','家人・伴侶','朋友・人際關係','學習・自我成長','興趣・閒暇','社會貢獻'], fingerPan: false } });
 const DB = {
   d: (() => { try { return Object.assign(DEFAULT(), JSON.parse(localStorage.getItem(DB_KEY) || '{}')); } catch { return DEFAULT(); } })(),
   save() {
@@ -319,6 +346,15 @@ const DB = {
   }
 };
 const saveLater = debounce(() => DB.save(), 400);
+function migrate(d) {
+  d.settings = Object.assign(DEFAULT().settings, d.settings || {});
+  for (const k in d.habitLog) if (Array.isArray(d.habitLog[k])) d.habitLog[k] = Object.fromEntries(d.habitLog[k].map(id => [id, 1]));
+  return d;
+}
+migrate(DB.d);
+const CAT_COLORS = ['#b98a92', '#c97a6a', '#c2a067', '#a38b74', '#8aa38b', '#6f9a96', '#7d9db5', '#6f86a6', '#9686ad', '#8e939c'];
+const catOf = id => DB.d.settings.cats.find(c => c.id === id);
+const hval = (d, id) => (DB.d.habitLog[d] || {})[id] || 0;
 
 /* ================= TO-DO 邏輯 ================= */
 function occurs(t, d) {
@@ -420,6 +456,7 @@ const IC = {
   daily: '<path d="M12 3 8 9l4 12 4-12z"/><circle cx="12" cy="11" r="1.5"/>', week: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   note: '<path d="M4 4h7v16H4zM13 4h7v16h-7z"/>', flow: '<path d="M5 3h10v18H5z"/><circle cx="17" cy="15" r="4"/><path d="M17 13v2l1 1"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/>', diary: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6"/>',
+  chart: '<path d="M5 20V11M10 20V5M15 20v-7M20 20v-4M3 20h18"/>',
   set: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`;
@@ -430,14 +467,14 @@ function renderNav() {
     <button class="nb quick" data-act="newtodo">${svg('todo')}<span>+TO-DO</span></button>
     <div class="sep"></div>
     ${it('daily', 'daily', 'Daily')}${it('week', 'week', '行程')}${it('notes', 'note', '筆記')}
-    ${it('flows', 'flow', '手帳時間')}${it('todo', 'list', 'TO-DO')}${it('diary', 'diary', '日記')}
+    ${it('flows', 'flow', '手帳時間')}${it('todo', 'list', 'TO-DO')}${it('diary', 'diary', '日記')}${it('analysis', 'chart', '分析')}
     <div class="sep"></div>${it('settings', 'set', '設定')}`;
 }
 function go(v) { S.view = v; stopTimer(); render(); $('#main').scrollTop = 0; }
 function render() {
   renderNav();
   const m = $('#main');
-  const V = { daily: viewDaily, week: viewWeek, notes: viewNotes, flows: viewFlows, runner: viewRunner, todo: viewTodo, diary: viewDiary, settings: viewSettings };
+  const V = { analysis: viewAnalysis, daily: viewDaily, week: viewWeek, notes: viewNotes, flows: viewFlows, runner: viewRunner, todo: viewTodo, diary: viewDiary, settings: viewSettings };
   m.innerHTML = `<div class="wrap">${(V[S.view] || viewDaily)()}</div>`;
   after[S.view]?.();
 }
@@ -474,7 +511,7 @@ function readingCard() {
 }
 function viewDaily() {
   const d = S.date, dt = parse(d), rec = recommend();
-  const habits = DB.d.habits.length ? `<ul class="todos">${DB.d.habits.map(h => { const on = (DB.d.habitLog[d] || []).includes(h.id); return `<li class="${on ? 'done' : ''}"><button class="chk ${on ? 'on' : ''}" data-act="habit" data-id="${h.id}"></button><div class="t">${esc(h.name)}</div><button class="muted" data-act="delhabit" data-id="${h.id}">×</button></li>`; }).join('')}</ul>` : '<p class="muted" style="margin:0">登記每天想重複做的事，就能在這裡打勾。</p>';
+  const habits = DB.d.habits.length ? `<ul class="todos">${DB.d.habits.map(h => { const v = hval(d, h.id), c = catOf(h.cat); return `<li class="${v === 1 ? 'done' : ''}"><button class="hchk v${v * 2}" style="--hc:${c?.color || 'var(--accent)'}" data-act="habit" data-id="${h.id}" title="點一下＝完成，再點一下＝一部分"></button><div class="t">${esc(h.name || '（未命名）')}<div class="meta">${c ? `<span class="cdot" style="background:${c.color}"></span>${esc(c.name)}` : ''}${h.start ? `${c ? ' · ' : ''}${h.start}～${h.end || ''}` : ''}${v === .5 ? ' · 一部分' : ''}</div></div></li>`; }).join('')}</ul><p class="muted" style="font-size:12px;margin:8px 0 0">點一下＝完成，再點一下＝完成一部分</p>` : '<p class="muted" style="margin:0">登記每天想重複做的事，就能在這裡打勾。</p>';
   return `<div class="daily"><section>
     <p class="muted" style="margin:0">${greet()}</p>
     <div class="dhead"><div><h1 class="serif">${dt.getMonth() + 1}月${dt.getDate()}日</h1></div>
@@ -489,7 +526,7 @@ function viewDaily() {
     <div class="card"><div class="ch"><span class="label">Today</span><button class="pill" data-act="newtodo">詳細新增</button></div>
       <form data-form="quicktodo"><input class="addline" name="t" placeholder="＋ 新增，按 Enter" autocomplete="off"></form>
       <ul class="todos">${todosOn(d).map(t => todoLi(t, d)).join('') || '<li class="muted">沒有要做的事</li>'}</ul></div>
-    <div class="card"><div class="ch"><span class="label">每日習慣</span><button class="pill" data-act="addhabit">建立</button></div>${habits}</div>
+    <div class="card"><div class="ch"><span class="label">每日習慣</span><button class="pill" data-act="gohabits">${DB.d.habits.length ? '編輯' : '建立'}</button></div>${habits}</div>
   </aside></div>`;
 }
 
@@ -884,6 +921,40 @@ function openNote(id) {
   window.addEventListener('resize', fit); fit();
 }
 
+/* ================= 分析 ================= */
+const RANGES = [['1d', '1天', 1], ['3d', '3天', 3], ['1w', '1週', 7], ['2w', '2週', 14], ['1m', '1個月', 30], ['3m', '3個月', 91], ['1y', '1年', 365]];
+const monday = d => addDays(d, -((parse(d).getDay() + 6) % 7));
+function anaSpan() {
+  const r = RANGES.find(x => x[0] === (S.anaRange || '1w')), endIn = S.anaEnd || today();
+  let start, n = r[2];
+  if (r[0] === '1w' || r[0] === '2w') start = addDays(monday(endIn), r[0] === '2w' ? -7 : 0);
+  else start = addDays(endIn, -(n - 1));
+  const days = [...Array(n)].map((_, i) => addDays(start, i));
+  return { r, days, start, end: days[days.length - 1] };
+}
+function viewAnalysis() {
+  const { r, days, start, end } = anaSpan(), td = today();
+  const lab = x => { const d = parse(x); return `${d.getMonth() + 1}月${d.getDate()}日（${'日一二三四五六'[d.getDay()] === '日' ? '週日' : '週' + WD[d.getDay()]}）`; };
+  const wide = days.length <= 14;
+  const cellBg = (h, d) => { const v = hval(d, h.id), c = catOf(h.cat)?.color || 'var(--accent)'; return v === 1 ? c : v === .5 ? `linear-gradient(135deg,${c} 50%,var(--soft) 50%)` : 'var(--soft)'; };
+  const sum = h => days.reduce((a, d) => a + hval(d, h.id), 0);
+  const fmtN = x => Number.isInteger(x) ? x : x.toFixed(1);
+  const habitsHtml = !DB.d.habits.length ? '<p class="muted">還沒有日常習慣。<button class="pill" data-act="gohabits">建立</button></p>'
+    : wide ? `<div class="hgrid" style="grid-template-columns:minmax(120px,1.6fr) repeat(${days.length},minmax(24px,1fr))"><div></div>${days.map(d => { const w = parse(d).getDay(); return `<div class="hd" style="color:${w === 0 ? 'var(--red)' : w === 6 ? 'var(--blue)' : ''}">${parse(d).getDate()}<br>${WD[w]}</div>`; }).join('')}
+        ${DB.d.habits.map(h => `<div class="nm"><span class="cdot" style="background:${catOf(h.cat)?.color || 'var(--accent)'}"></span>${esc(h.name || '（未命名）')}<small>${fmtN(sum(h))}/${days.length}</small></div>${days.map(d => `<div class="cell" title="${d}" style="background:${cellBg(h, d)}${d > td ? ';opacity:.45' : ''}"></div>`).join('')}`).join('')}</div>`
+    : DB.d.habits.map(h => `<div class="nm" style="font-size:15px"><span class="cdot" style="background:${catOf(h.cat)?.color || 'var(--accent)'}"></span>${esc(h.name || '（未命名）')}　<span class="muted" style="font-family:ui-monospace,Menlo,monospace">${fmtN(sum(h))}/${days.length}　${Math.round(sum(h) / days.length * 100)}%</span></div><div class="heat">${days.map(d => `<i title="${d}" style="background:${cellBg(h, d)}"></i>`).join('')}</div>`).join('');
+  const scores = days.map(d => DB.d.journal['daily:' + d]?.score || 0), filled = scores.filter(Boolean);
+  const avg = filled.length ? (filled.reduce((a, b) => a + b, 0) / filled.length).toFixed(1) : '—';
+  const W = 600, H = 120, px = i => days.length === 1 ? W / 2 : 10 + i * (W - 20) / (days.length - 1), py = v => H - 10 - (v - 1) * (H - 20) / 9;
+  const pts = scores.map((v, i) => v ? [px(i), py(v)] : null).filter(Boolean);
+  const chart = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:160px">${[1, 5, 10].map(v => `<line x1="0" x2="${W}" y1="${py(v)}" y2="${py(v)}" stroke="#e7e9ed"/><text x="0" y="${py(v) - 3}" font-size="10" fill="#8e939c">${v}</text>`).join('')}<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2"/>${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--ink)"/>`).join('')}</svg>`;
+  return `<span class="label">Analysis</span><h1 class="serif" style="margin:6px 0 0">分析</h1>
+    <div class="rng">${RANGES.map(([k, l]) => `<button class="${k === r[0] ? 'on' : ''}" data-act="arange" data-k="${k}">${l}</button>`).join('')}</div>
+    <div class="pnav"><button class="iconbtn" data-act="ashift" data-n="-1">‹</button><div style="text-align:center">${start === end ? lab(start) : `${lab(start)} ～ ${lab(end)}`}${end < td ? '<br><button class="mini" data-act="atoday" style="text-decoration:underline">回到今天</button>' : ''}</div><button class="iconbtn" data-act="ashift" data-n="1" ${end >= td ? 'disabled style="opacity:.3"' : ''}>›</button></div>
+    <div class="card"><div class="ch" style="border-bottom:1px solid var(--line);padding-bottom:12px"><b style="font-size:18px">☑ 日常習慣記錄</b><span class="muted" style="font-size:13px">完成＝1、一部分＝0.5</span></div>${habitsHtml}</div>
+    <div class="card"><div class="ch" style="border-bottom:1px solid var(--line);padding-bottom:12px"><b style="font-size:18px">每日滿意度</b><span class="muted" style="font-size:13px">來自每日手帳 · 平均 ${avg} / 10（${filled.length} 天有記錄）</span></div>${filled.length ? chart : '<p class="muted">這段期間還沒有在每日手帳填寫滿意度。</p>'}</div>`;
+}
+
 /* ================= 雲端同步（Supabase） ================= */
 const SB_URL = 'https://skgnunlrkaktqtraqbyf.supabase.co';
 const SB_KEY = 'sb_publishable_6oK3YXYTu6T3kk6n5a4Lrw_5Smk7BkE';
@@ -927,7 +998,7 @@ const Sync = {
     } catch (e) { this.busy = false; this.fail(e); }
   },
   apply(r) {
-    DB.d = Object.assign(DEFAULT(), r.data);
+    DB.d = migrate(Object.assign(DEFAULT(), r.data));
     localStorage.setItem(DB_KEY, JSON.stringify(DB.d));
     Object.assign(this.meta, { remoteAt: r.updated_at, dirty: false, at: Date.now() }); this.saveMeta();
     this.set('ok');
@@ -995,6 +1066,21 @@ function viewSettings() {
        <p class="muted" id="autherr" style="color:var(--red);margin:0"></p></form>`;
   return `<h1 class="serif" style="margin:0 0 18px">設定</h1>
   <div class="card"><div class="label" style="margin-bottom:10px">帳號與同步</div>${acct}</div>
+  <div class="card" id="habits"><div class="ch"><span class="label">每日的日常習慣</span><span class="muted" style="font-size:13px">可以在首頁勾選</span></div>
+    <p class="muted" style="margin-top:0">登記每天想重複做的事。完成的日子會彙整到「分析」頁。</p>
+    ${DB.d.habits.map((h, i) => { const c = catOf(h.cat); return `<div class="hrow"><span class="cdot" style="background:${c?.color || 'var(--line)'};width:10px;height:10px"></span>
+      <input type="text" data-hab="name" data-id="${h.id}" value="${esc(h.name)}" placeholder="例：喝 1.5 升水">
+      <select data-hab="cat" data-id="${h.id}"><option value="">分類</option>${DB.d.settings.cats.map(x => `<option value="${x.id}" ${x.id === h.cat ? 'selected' : ''}>${esc(x.name || '（未命名）')}</option>`).join('')}</select>
+      <button class="pill" data-act="habtime" data-id="${h.id}">🕒 時間</button>
+      <button class="mini opt2" data-act="habup" data-id="${h.id}" ${i ? '' : 'disabled style="opacity:.3"'}>↑</button>
+      <button class="mini" data-act="delhabit" data-id="${h.id}">刪除</button>
+      ${h.start ? `<div class="htime"><input type="time" data-hab="start" data-id="${h.id}" value="${h.start}"> ～ <input type="time" data-hab="end" data-id="${h.id}" value="${h.end}"><button class="mini" data-act="habtime" data-id="${h.id}">不設時間</button></div>` : ''}</div>`; }).join('')}
+    <button class="pill" data-act="addhabit">＋ 新增</button></div>
+  <div class="card"><div class="ch"><span class="label">分類</span><span class="muted" style="font-size:13px">日常習慣的分類（名稱、顏色）</span></div>
+    ${DB.d.settings.cats.map(c => `<div class="crow"><input type="text" data-catname="${c.id}" value="${esc(c.name)}" placeholder="分類名稱" style="flex:1;min-width:120px">
+      <div class="opts">${CAT_COLORS.map(col => `<button class="sw ${c.color === col ? 'on' : ''}" style="background:${col}" data-act="catcolor" data-id="${c.id}" data-c="${col}"></button>`).join('')}</div>
+      <button class="mini" data-act="delcat" data-id="${c.id}">刪除</button></div>`).join('')}
+    <button class="pill" data-act="addcat">＋ 新增分類</button></div>
   <div class="card"><div class="label" style="margin-bottom:10px">備份</div>
     <p class="muted" style="margin-top:0">這台裝置上的資料約 ${size} KB。建議偶爾匯出一份備份。</p>
     <div class="opts"><button class="pill dark" data-act="export">匯出備份 (.json)</button><label class="pill" style="cursor:pointer">匯入備份<input type="file" accept=".json" id="imp" hidden></label></div></div>
@@ -1004,7 +1090,7 @@ function viewSettings() {
 after.settings = () => {
   $('#imp').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { const data = JSON.parse(await f.text()); if (!confirm('匯入會取代這台裝置上的全部資料，確定嗎？')) return; DB.d = Object.assign(DEFAULT(), data); DB.save(); toast('已匯入'); render(); }
+    try { const data = JSON.parse(await f.text()); if (!confirm('匯入會取代這台裝置上的全部資料，確定嗎？')) return; DB.d = migrate(Object.assign(DEFAULT(), data)); DB.save(); toast('已匯入'); render(); }
     catch { toast('檔案格式不正確'); }
   };
   const f = $('[data-form=auth]');
@@ -1036,9 +1122,18 @@ document.addEventListener('click', e => {
     day: () => { S.date = addDays(S.date, +a.dataset.n); render(); },
     week: () => { S.date = addDays(S.date, 7 * a.dataset.n); render(); },
     gotoday: () => { S.date = today(); render(); },
-    addhabit: () => { const name = prompt('每天想重複做的事'); if (name?.trim()) { DB.d.habits.push({ id: uid(), name: name.trim() }); DB.save(); render(); } },
-    delhabit: () => { if (confirm('刪除這個習慣？')) { DB.d.habits = DB.d.habits.filter(h => h.id !== id); DB.save(); render(); } },
-    habit: () => { const l = DB.d.habitLog[S.date] = DB.d.habitLog[S.date] || []; const i = l.indexOf(id); i < 0 ? l.push(id) : l.splice(i, 1); DB.save(); render(); },
+    gohabits: () => { go('settings'); setTimeout(() => $('#habits')?.scrollIntoView({ behavior: 'smooth' }), 50); },
+    addhabit: () => { const h = { id: uid(), name: '', cat: '', start: '', end: '' }; DB.d.habits.push(h); DB.save(); render(); $(`[data-hab="name"][data-id="${h.id}"]`)?.focus(); },
+    delhabit: () => { const h = DB.d.habits.find(x => x.id === id); if (!h.name || confirm(`刪除「${h.name}」？過去的記錄也會一起刪除。`)) { DB.d.habits = DB.d.habits.filter(x => x.id !== id); for (const k in DB.d.habitLog) delete DB.d.habitLog[k][id]; DB.save(); render(); } },
+    habup: () => { const L = DB.d.habits, i = L.findIndex(x => x.id === id); if (i > 0) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; DB.save(); render(); } },
+    habtime: () => { const h = DB.d.habits.find(x => x.id === id); if (h.start) { h.start = h.end = ''; } else { h.start = '09:00'; h.end = '09:30'; } DB.save(); render(); },
+    habit: () => { const l = DB.d.habitLog[S.date] = DB.d.habitLog[S.date] || {}; const v = l[id] || 0; l[id] = v === 0 ? 1 : v === 1 ? .5 : 0; if (!l[id]) delete l[id]; DB.save(); render(); },
+    addcat: () => { DB.d.settings.cats.push({ id: uid(), name: '', color: CAT_COLORS[DB.d.settings.cats.length % CAT_COLORS.length] }); DB.save(); render(); },
+    delcat: () => { const c = catOf(id); if (confirm(`刪除分類「${c.name}」？使用這個分類的習慣會變成未分類。`)) { DB.d.settings.cats = DB.d.settings.cats.filter(x => x.id !== id); DB.d.habits.forEach(h => { if (h.cat === id) h.cat = ''; }); DB.save(); render(); } },
+    catcolor: () => { catOf(id).color = a.dataset.c; DB.save(); render(); },
+    arange: () => { S.anaRange = a.dataset.k; render(); },
+    ashift: () => { const span = anaSpan(); S.anaEnd = addDays(span.end, +a.dataset.n * span.days.length); render(); },
+    atoday: () => { S.anaEnd = today(); render(); },
     back: () => { stopTimer(); if (S.step) { S.step--; render(); } else go('daily'); },
     nextstep: () => { stopTimer(); if (S.step < FLOWS[S.flow].steps.length - 1) { S.step++; render(); main.scrollTop = 0; } else finishFlow(); },
     gostep: () => { stopTimer(); S.step = +a.dataset.i; render(); },
@@ -1081,6 +1176,8 @@ document.addEventListener('input', e => {
     else arr[i] = t.value;
     if (t.value && i === arr.length - 1 && !t.dataset.grown) { t.dataset.grown = 1; }
     touchNote(n); }
+  if (t.dataset.hab) { const h = DB.d.habits.find(x => x.id === t.dataset.id); if (h) { h[t.dataset.hab] = t.value; saveLater(); if (t.dataset.hab === 'cat') { DB.save(); render(); } } }
+  if (t.dataset.catname) { const c = catOf(t.dataset.catname); if (c) { c.name = t.value; saveLater(); } }
   if (t.dataset.bind === 'goal') { DB.d.goals[S.date] = t.value; saveLater(); }
   if (t.dataset.bind === 'memo') { DB.d.memos[S.date] = t.value; saveLater(); }
   if (t.dataset.f) { jEntry()[t.dataset.f] = t.value; saveLater(); }
