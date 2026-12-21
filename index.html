@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="手帳">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <meta name="theme-color" content="#f2f2f4">
 <meta name="robots" content="noindex, nofollow">
 <title>手帳</title>
@@ -26,7 +32,7 @@ input,textarea,select{font:inherit;color:inherit}
 .mt{margin-top:22px}
 
 /* layout */
-#app{display:flex;height:100%}
+#app{display:flex;height:100%;padding-top:env(safe-area-inset-top)}
 #nav{width:84px;flex:none;margin:14px 0 14px 14px;background:var(--panel);border-radius:28px;display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:4px;overflow-y:auto;box-shadow:0 1px 8px rgba(0,0,0,.04)}
 #nav .brand{font-family:var(--serif);font-size:20px;margin-bottom:10px}
 #nav .sep{width:40px;height:1px;background:var(--line);margin:8px 0}
@@ -277,6 +283,18 @@ textarea.plain{width:100%;border:0;outline:none;resize:vertical;background:#faf9
 .heat{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0 18px}
 .heat i{width:13px;height:13px;border-radius:3px;background:var(--soft)}
 @media (max-width:700px){.hrow{grid-template-columns:14px 1fr auto auto}.hrow .opt2{display:none}}
+.ywrap{overflow-x:auto}
+.yr{min-width:900px;user-select:none;-webkit-user-select:none}
+.ym{display:grid;grid-template-columns:52px repeat(31,1fr);grid-auto-rows:minmax(0,auto);border-bottom:1px solid var(--line);padding:6px 0 8px;row-gap:3px}
+.yl{grid-row:1;font-family:var(--serif);font-size:17px;align-self:center}
+.yc{grid-row:1;text-align:center;font-size:13px;padding:5px 0;border-radius:8px;cursor:pointer;position:relative;touch-action:pan-y}
+.yc.we{color:var(--red)}
+.yc.td{background:var(--ink);color:#fff}
+.yc.sel{background:var(--accent-soft);color:var(--ink)}
+.yc.x{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--soft) 4px 6px);cursor:default}
+.yc i{position:absolute;left:50%;bottom:0;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#c08a3e}
+.ybar{border-radius:999px;font-size:11.5px;text-align:left;padding:2px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#3d3a36}
+@media (max-width:700px){.yr{min-width:760px}.yc{touch-action:auto}}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:200;opacity:0;transition:.25s;pointer-events:none}
 .toast.on{opacity:1}
 
@@ -394,19 +412,10 @@ const WHY = {
 };
 const FLOWS = {
   daily: { name: '每日手帳', en: 'DAILY', color: '#4f6b63', period: 'day', steps: [
-    { title: '今天的狀態', desc: '先停下來感受一下現在的身心。', fields: [
-      { id: 'mood', type: 'rating', label: '心情', max: 5 }, { id: 'energy', type: 'rating', label: '精神', max: 5 },
-      { id: 'body', type: 'text', label: '注意到的身體感覺或情緒', rows: 2 }] },
-    { title: '清空腦袋', desc: '把腦中的念頭、擔心、雜事全部寫出來，不需要整理，也不用寫得通順。', timer: 180, why: 'dump',
-      fields: [{ id: 'dump', type: 'text', ph: '想到什麼就寫什麼…', rows: 8 }] },
-    { title: '今天最重要的三件事', desc: '按「完成」後，會自動加入今天的 TO-DO。', why: 'plan',
-      fields: [{ id: 'top3', type: 'list', max: 3, toTodos: 0 }] },
-    { title: '進展・察覺・改進', desc: '一天結束時回來寫這一段。', why: 'reflect', fields: [
-      { id: 'score', type: 'rating', label: '今天的滿意度', max: 10 },
-      { id: 'progress', type: 'text', label: '重要事項的進展', rows: 3 }, { id: 'notice', type: 'text', label: '察覺到的事', rows: 3 }, { id: 'improve', type: 'text', label: '下次想改進的地方', rows: 3 }] },
-    { title: '好的事情・感恩', why: 'good', fields: [{ id: 'good', type: 'text', label: '今天好的事情（試著寫三件）', rows: 4 }, { id: 'thanks', type: 'text', label: '想感謝的人或事', rows: 3 }] },
-    { title: '明天要做的事', desc: '按「完成」後會加入明天的 TO-DO，之後可以到「行程」安排時間。', why: 'tomorrow',
-      fields: [{ id: 'tomorrow', type: 'list', max: 10, toTodos: 1 }] },
+    { title: '每日日記', desc: '今天發生了什麼、做了什麼、心裡在想什麼，自由地寫下來。', fields: [
+      { id: 'score', type: 'rating', label: '今天的滿意度', max: 10 }, { id: 'diary', type: 'text', label: '今天的日記', rows: 10, ph: '今天…' }] },
+    { title: '感恩日記', desc: '寫下今天好的事情，和想感謝的人或事。再小的事也可以。', why: 'good', fields: [
+      { id: 'good', type: 'text', label: '今天好的事情（試著寫三件）', rows: 4 }, { id: 'thanks', type: 'text', label: '想感謝的人或事', rows: 3 }] },
   ]},
   yearly: { name: '年度計劃', en: 'YEARLY', color: '#8d5a47', period: 'year', steps: [
     { title: '這一年完成的事', why: 'reflect', fields: [{ id: 'done', type: 'text', label: '好的事情・完成的事', rows: 6 }, { id: 'reason', type: 'text', label: '你認為做到的原因是什麼？', rows: 3 }] },
@@ -466,7 +475,7 @@ function renderNav() {
     <button class="nb quick" data-act="quicknote">${svg('quick')}<span>隨記</span></button>
     <button class="nb quick" data-act="newtodo">${svg('todo')}<span>+TO-DO</span></button>
     <div class="sep"></div>
-    ${it('daily', 'daily', 'Daily')}${it('week', 'week', '行程')}${it('notes', 'note', '筆記')}
+    ${it('daily', 'daily', 'Daily')}<button class="nb ${S.view === 'week' || S.view === 'year' ? 'on' : ''}" data-nav="${S.schedTab || 'week'}">${svg('week')}<span>行程</span></button>${it('notes', 'note', '筆記')}
     ${it('flows', 'flow', '手帳時間')}${it('todo', 'list', 'TO-DO')}${it('diary', 'diary', '日記')}${it('analysis', 'chart', '分析')}
     <div class="sep"></div>${it('settings', 'set', '設定')}`;
 }
@@ -474,7 +483,7 @@ function go(v) { S.view = v; stopTimer(); render(); $('#main').scrollTop = 0; }
 function render() {
   renderNav();
   const m = $('#main');
-  const V = { analysis: viewAnalysis, daily: viewDaily, week: viewWeek, notes: viewNotes, flows: viewFlows, runner: viewRunner, todo: viewTodo, diary: viewDiary, settings: viewSettings };
+  const V = { year: viewYear, analysis: viewAnalysis, daily: viewDaily, week: viewWeek, notes: viewNotes, flows: viewFlows, runner: viewRunner, todo: viewTodo, diary: viewDiary, settings: viewSettings };
   m.innerHTML = `<div class="wrap">${(V[S.view] || viewDaily)()}</div>`;
   after[S.view]?.();
 }
@@ -673,12 +682,64 @@ function finishFlow() {
 function stopTimer() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
 
 /* ================= 行程（週） ================= */
+const RCOL = ['#dccbb8', '#d9b9bd', '#c9d6c6', '#c5d3df', '#d6cde2', '#e3d5a8', '#cfd2d8'];
+function viewYear() {
+  const y = S.year || parse(S.date).getFullYear(), td = today();
+  const ranges = (DB.d.ranges || []).filter(r => r.start.slice(0, 4) <= y && r.end.slice(0, 4) >= y);
+  const rows = [...Array(12)].map((_, m) => {
+    const n = new Date(y, m + 1, 0).getDate(), ms = `${y}-${pad(m + 1)}-01`, me = `${y}-${pad(m + 1)}-${pad(n)}`;
+    let cells = '';
+    for (let d = 1; d <= 31; d++) {
+      if (d > n) { cells += `<div class="yc x" style="grid-column:${d + 1}"></div>`; continue; }
+      const ds = `${y}-${pad(m + 1)}-${pad(d)}`, w = new Date(y, m, d).getDay(), has = DB.d.journal['daily:' + ds]?.done || quickOn(ds).length;
+      cells += `<div class="yc ${w === 0 || w === 6 ? 'we' : ''} ${ds === td ? 'td' : ''}" data-yd="${ds}" style="grid-column:${d + 1}">${d}${has ? '<i></i>' : ''}</div>`;
+    }
+    const mine = ranges.filter(r => r.start <= me && r.end >= ms).sort((a, b) => a.start < b.start ? -1 : 1), lanes = [];
+    const bars = mine.map(r => {
+      const s0 = r.start < ms ? 1 : +r.start.slice(8), e0 = r.end > me ? n : +r.end.slice(8);
+      let lane = lanes.findIndex(end => end < s0); if (lane < 0) { lane = lanes.length; lanes.push(0); } lanes[lane] = e0;
+      return `<button class="ybar" data-act="editrange" data-id="${r.id}" style="grid-column:${s0 + 1}/${e0 + 2};grid-row:${lane + 2};background:${r.color}">${esc(r.title)}</button>`;
+    }).join('');
+    return `<div class="ym"><div class="yl">${m + 1}月</div>${cells}${bars}</div>`;
+  }).join('');
+  return `<div class="wtool"><div class="seg"><button data-act="schedtab" data-k="week">週</button><button class="on">年曆</button></div>
+    <span style="flex:1"></span><button class="iconbtn" data-act="yshift" data-n="-1">‹</button><h2 class="serif">${y} 年</h2><button class="iconbtn" data-act="yshift" data-n="1">›</button></div>
+    <div class="card"><div class="ch"><span class="muted" style="font-size:13px">點日期進入當天日記・在日期上拖曳可以框選一段期間（例如出國）・點色條可修改</span><button class="pill" data-act="newrange">＋ 期間</button></div>
+    <div class="ywrap"><div class="yr" id="yr">${rows}</div></div></div>`;
+}
+after.year = () => {
+  const yr = $('#yr'); if (!yr) return;
+  let a = null, b = null;
+  const mark = () => $$('.yc.sel', yr).forEach(c => c.classList.remove('sel')) || (a && b && $$('[data-yd]', yr).forEach(c => { const d = c.dataset.yd, [x, z] = a < b ? [a, b] : [b, a]; if (d >= x && d <= z) c.classList.add('sel'); }));
+  yr.onpointerdown = e => { const c = e.target.closest('[data-yd]'); if (!c || e.button) return; a = b = c.dataset.yd; mark(); yr.setPointerCapture(e.pointerId); };
+  yr.onpointermove = e => { if (!a) return; const c = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-yd]'); if (c && c.dataset.yd !== b) { b = c.dataset.yd; mark(); } };
+  yr.onpointerup = () => { if (!a) return; const [x, z] = a < b ? [a, b] : [b, a]; a = b = null; mark();
+    if (x === z) { S.date = x; S.diaryMonth = x.slice(0, 7); go('diary'); } else openRange(null, x, z); };
+  yr.onpointercancel = () => { a = b = null; mark(); };
+};
+function openRange(id, start, end) {
+  DB.d.ranges = DB.d.ranges || [];
+  const orig = id && DB.d.ranges.find(r => r.id === id), r = orig ? { ...orig } : { id: uid(), title: '', start: start || today(), end: end || today(), color: RCOL[0] };
+  const draw = () => { $('#mbox').innerHTML = `<div class="ch"><h3>${orig ? '編輯期間' : '新增期間'}</h3><div class="opts">${orig ? '<button data-m="del">刪除</button>' : ''}<button data-m="save" class="on">${orig ? '儲存' : '新增'}</button><button data-m="close">✕</button></div></div>
+    <input class="field" id="rt" placeholder="例：日本旅行" value="${esc(r.title)}" style="font-size:18px">
+    <div class="mrow"><label>期間</label><div class="opts"><input type="date" id="rs" value="${r.start}"> ～ <input type="date" id="re" value="${r.end}"></div></div>
+    <div class="mrow"><label>顏色</label><div class="opts">${RCOL.map(c => `<button class="sw ${r.color === c ? 'on' : ''}" style="background:${c};padding:0" data-col="${c}"></button>`).join('')}</div></div>`; $('#rt').focus(); };
+  const sync = () => { r.title = $('#rt').value.trim(); r.start = $('#rs').value; r.end = $('#re').value; if (r.end < r.start) [r.start, r.end] = [r.end, r.start]; };
+  openModal(draw, e => {
+    const btn = e.target.closest('button'); if (!btn) return; sync();
+    if (btn.dataset.col) { r.color = btn.dataset.col; return draw(); }
+    const m = btn.dataset.m;
+    if (m === 'close') closeModal();
+    if (m === 'save') { if (!r.title) return toast('請輸入名稱'); if (orig) Object.assign(orig, r); else DB.d.ranges.push(r); DB.save(); closeModal(); render(); }
+    if (m === 'del' && confirm('刪除這個期間？')) { DB.d.ranges = DB.d.ranges.filter(x => x.id !== id); DB.save(); closeModal(); render(); }
+  });
+}
 function viewWeek() {
   const ws = weekStart(S.date), days = [...Array(7)].map((_, i) => addDays(ws, i)), td = today();
   const pri = DB.d.weekPri[ws] || [];
   const timed = d => todosOn(d, false).filter(t => t.time).map(t => { const [h, m] = t.time.split(':').map(Number); const top = (h * 60 + m) * 0.8, hgt = Math.max(20, (t.dur || 60) * 0.8 - 2); return `<div class="ev ${isDone(t, d) ? 'done' : ''}" style="top:${top}px;height:${hgt}px" data-act="edittodo" data-id="${t.id}">${t.time} ${esc(t.title)}</div>`; }).join('');
   const wk = DB.d.todos.filter(t => days.some(d => occurs(t, d)));
-  return `<div class="wtool"><button class="iconbtn" data-act="week" data-n="-1">‹</button><h2 class="serif">${parse(ws).getMonth() + 1}月${parse(ws).getDate()}日 ～ ${parse(days[6]).getMonth() + 1}月${parse(days[6]).getDate()}日</h2><button class="iconbtn" data-act="week" data-n="1">›</button><button class="pill" data-act="gotoday">今天</button></div>
+  return `<div class="wtool"><div class="seg"><button class="on">週</button><button data-act="schedtab" data-k="year">年曆</button></div><span style="flex:1"></span><button class="iconbtn" data-act="week" data-n="-1">‹</button><h2 class="serif">${parse(ws).getMonth() + 1}月${parse(ws).getDate()}日 ～ ${parse(days[6]).getMonth() + 1}月${parse(days[6]).getDate()}日</h2><button class="iconbtn" data-act="week" data-n="1">›</button><button class="pill" data-act="gotoday">今天</button></div>
   <div class="week"><div class="wgrid">
     <div class="whead"><div></div>${days.map((d, i) => `<div class="${d === td ? 'td' : ''}"><small style="color:${i === 0 ? 'var(--red)' : i === 6 ? 'var(--blue)' : ''}">${WD[i]}</small><b>${parse(d).getDate()}</b></div>`).join('')}</div>
     <div class="allday"><div class="muted" style="border:0;font-size:11px;text-align:right;padding-right:6px">全天</div>${days.map(d => `<div>${todosOn(d, false).filter(t => !t.time).map(t => `<span data-act="edittodo" data-id="${t.id}" style="${isDone(t, d) ? 'text-decoration:line-through;opacity:.5' : ''}">${esc(t.title)}</span>`).join('')}</div>`).join('')}</div>
@@ -724,11 +785,12 @@ function viewDiary() {
   return `<div class="ch"><h1 class="serif" style="margin:0">日記</h1><button class="pill dark" data-act="quicknote">＋ 隨記</button></div>
   <div class="diary"><div class="card"><div class="ch"><button class="iconbtn" data-act="dmonth" data-n="-1">‹</button><b>${y}年${m}月</b><button class="iconbtn" data-act="dmonth" data-n="1">›</button></div>
     <div class="bigcal">${[...WD].map(w => `<div class="wd">${w}</div>`).join('')}${cells}</div>
-    <p class="muted" style="font-size:12px;margin:12px 0 0">● 綠點：隨記　● 橘點：完成手帳時間</p></div>
+    <p class="muted" style="font-size:12px;margin:12px 0 0"><span style="color:var(--accent)">●</span> 隨記　<span style="color:#c08a3e">●</span> 寫了每日手帳</p></div>
   <div><div class="card"><div class="ch"><b class="serif" style="font-size:20px">${fmtMD(sel)}</b>${sel === td ? '<span class="muted">今天</span>' : ''}</div>
       ${qs.length ? `<ul class="tl">${qs.map(q => `<li><time>${pad(new Date(q.ts).getHours())}:${pad(new Date(q.ts).getMinutes())}</time><span class="dot"></span><p>${esc(q.text)}${(q.tags || []).map(t => ` <span class="muted">#${esc(t)}</span>`).join('')}<button class="x" data-act="delq" data-id="${q.id}">刪除</button></p></li>`).join('')}</ul>` : '<p class="muted">這天沒有隨記。</p>'}
       ${DB.d.memos[sel] ? `<div class="label mt">Memo</div><p style="white-space:pre-wrap">${esc(DB.d.memos[sel])}</p>` : ''}
-      ${jdone.length ? `<div class="label mt">手帳時間</div><div class="opts" style="margin-top:8px">${jdone.map(k => `<button class="pill" data-flow="${k}" data-fdate="${sel}">${FLOWS[k].name}</button>`).join('')}</div>` : ''}</div>
+      ${(() => { const e = DB.d.journal['daily:' + sel]; if (!e || !(e.diary || e.good || e.thanks)) return `<p style="margin-top:14px"><button class="pill" data-flow="daily" data-fdate="${sel}">寫這天的日記</button></p>`;
+        return `${e.score ? `<div class="label mt">滿意度</div><p style="margin:6px 0">${e.score} / 10</p>` : ''}${e.diary ? `<div class="label mt">日記</div><p style="white-space:pre-wrap;line-height:1.8">${esc(e.diary)}</p>` : ''}${e.good ? `<div class="label mt">好的事情</div><p style="white-space:pre-wrap;line-height:1.8">${esc(e.good)}</p>` : ''}${e.thanks ? `<div class="label mt">感恩</div><p style="white-space:pre-wrap;line-height:1.8">${esc(e.thanks)}</p>` : ''}<button class="pill" data-flow="daily" data-fdate="${sel}">編輯</button>`; })()}</div>
     <div class="card"><div class="label" style="margin-bottom:8px">往年的今天</div>${past.length ? `<ul class="tl">${past.map(q => `<li><time>${new Date(q.ts).getFullYear()}</time><span class="dot"></span><p>${esc(q.text)}</p></li>`).join('')}</ul>` : '<p class="muted" style="margin:0">過去幾年的同一天還沒有記錄。</p>'}</div>
   </div></div>`;
 }
@@ -1131,6 +1193,10 @@ document.addEventListener('click', e => {
     addcat: () => { DB.d.settings.cats.push({ id: uid(), name: '', color: CAT_COLORS[DB.d.settings.cats.length % CAT_COLORS.length] }); DB.save(); render(); },
     delcat: () => { const c = catOf(id); if (confirm(`刪除分類「${c.name}」？使用這個分類的習慣會變成未分類。`)) { DB.d.settings.cats = DB.d.settings.cats.filter(x => x.id !== id); DB.d.habits.forEach(h => { if (h.cat === id) h.cat = ''; }); DB.save(); render(); } },
     catcolor: () => { catOf(id).color = a.dataset.c; DB.save(); render(); },
+    schedtab: () => { S.schedTab = a.dataset.k; go(a.dataset.k); },
+    yshift: () => { S.year = (S.year || parse(S.date).getFullYear()) + +a.dataset.n; render(); },
+    newrange: () => openRange(null),
+    editrange: () => openRange(id),
     arange: () => { S.anaRange = a.dataset.k; render(); },
     ashift: () => { const span = anaSpan(); S.anaEnd = addDays(span.end, +a.dataset.n * span.days.length); render(); },
     atoday: () => { S.anaEnd = today(); render(); },
@@ -1210,6 +1276,7 @@ document.addEventListener('submit', e => {
 setInterval(() => { if (S.view === 'week') { const n = $('.now'); if (n) n.style.top = (new Date().getHours() * 60 + new Date().getMinutes()) * 0.8 + 'px'; } }, 60000);
 render();
 Sync.init();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
