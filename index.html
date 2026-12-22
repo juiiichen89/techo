@@ -685,6 +685,7 @@ function viewRunner() {
     <div class="card step"><h3 class="serif">${esc(st.title)}</h3>${st.desc ? `<p class="desc">${esc(st.desc)}</p>` : ''}
       ${st.timer ? `<div class="timer"><button class="pill" data-act="timer">${S.timer ? '停止' : `開始 ${st.timer / 60} 分鐘計時`}</button><b id="tm">${S.timer ? '' : ''}</b></div>` : ''}
       ${st.fields.map(x => fieldHtml(x, e)).join('')}
+      ${S.flow === 'daily' && S.step === 0 ? `<div style="margin-top:18px">${pageCard(S.flowDate)}</div>` : ''}
       ${st.why ? `<div class="why"><button data-act="why">◉ 為什麼有效</button><p hidden>${WHY[st.why]}</p></div>` : ''}
     </div></section>
     <aside><div class="label" style="margin-bottom:10px">步驟</div><div class="side-list">${f.steps.map((s, i) => `<button class="${i === S.step ? 'on' : ''}" data-act="gostep" data-i="${i}">${i + 1}. ${esc(s.title)}</button>`).join('')}</div>
@@ -828,9 +829,9 @@ const INK = { tool: 'pen', color: '#3e3a36', size: 9, undo: [] };
 const segD = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l)); return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); };
 window.addEventListener('resize', () => window.__inkPaint?.());
 function setupInk(pg) {
-  if (INK.date !== S.date) { INK.undo = []; INK.date = S.date; }
+  if (INK.date !== S.pDate) { INK.undo = []; INK.date = S.pDate; }
   const cv = $('#jink'); if (!cv) return;
-  const ctx = cv.getContext('2d'), ent = () => DB.d.journal['daily:' + S.date];
+  const ctx = cv.getContext('2d'), ent = () => DB.d.journal['daily:' + S.pDate];
   let cur = null, k = 1;
   const paint = live => {
     const dpr = window.devicePixelRatio || 1, W = cv.clientWidth; if (!W) return;
@@ -861,7 +862,7 @@ function setupInk(pg) {
   };
   cv.onpointerup = cv.onpointercancel = () => {
     if (!cur) return; const c = cur; cur = null;
-    if (!c.erase) { const L = pageOf(S.date, true), e = ent(); e.ink = e.ink || []; e.ink.push(c); INK.undo.push({ add: c }); }
+    if (!c.erase) { const L = pageOf(S.pDate, true), e = ent(); e.ink = e.ink || []; e.ink.push(c); INK.undo.push({ add: c }); }
     DB.save(); paint();
   };
 }
@@ -873,6 +874,7 @@ function pageItem(it) {
   return `<div class="pi ${S.pSel === it.id ? 'sel' : ''}" data-pid="${it.id}" style="${st};font-size:${it.fs}cqw;color:${it.c}">${esc(it.text)}</div>`;
 }
 function pageCard(d) {
+  S.pDate = d;
   const items = pageOf(d), sel = items.find(i => i.id === S.pSel), ink = S.pMode === 'ink', ent = DB.d.journal['daily:' + d], hasInk = ent?.ink?.length;
   const it = INK;
   const tools = ink ? `${[['pen', '筆'], ['hl', '螢光筆'], ['eraser', '橡皮擦']].map(([k, l]) => `<button class="tb2 ${it.tool === k ? 'on' : ''}" data-act="itool" data-k="${k}">${l}</button>`).join('')}
@@ -894,17 +896,19 @@ function editPageText(it, isNew) {
     const b = e.target.closest('button'); if (!b) return; it.text = $('#ptx').value;
     if (b.dataset.col) { it.c = b.dataset.col; return draw(); }
     if (b.dataset.m === 'close') { closeModal(); return; }
-    if (b.dataset.m === 'save') { const L = pageOf(S.date, true); if (!it.text.trim()) { if (!isNew) L.splice(L.indexOf(it), 1); } else if (isNew) { L.push(it); S.pSel = it.id; } DB.save(); closeModal(); render(); }
+    if (b.dataset.m === 'save') { const L = pageOf(S.pDate, true); if (!it.text.trim()) { if (!isNew) L.splice(L.indexOf(it), 1); } else if (isNew) { L.push(it); S.pSel = it.id; } DB.save(); closeModal(); render(); }
   });
 }
-after.diary = () => {
+const APP_VER = '12.22-2';
+after.runner = () => setupPage();
+function setupPage() {
   const pg = $('#jpage'); if (!pg) return;
   setupInk(pg); if (S.pMode === 'ink') return;
   let drag = null;
   pg.onpointerdown = e => {
     const el = e.target.closest('.pi');
     if (!el) { if (S.pSel) { S.pSel = null; render(); } return; }
-    const it = pageOf(S.date).find(i => i.id === el.dataset.pid); if (!it) return;
+    const it = pageOf(S.pDate).find(i => i.id === el.dataset.pid); if (!it) return;
     const R = pg.getBoundingClientRect();
     drag = { it, el, R, ox: e.clientX, oy: e.clientY, x: it.x, y: it.y, moved: false };
     pg.setPointerCapture(e.pointerId); e.preventDefault();
@@ -923,6 +927,7 @@ after.diary = () => {
   };
 };
 
+after.diary = setupPage;
 /* ================= 筆記（手寫＋文字） ================= */
 const MONTHS = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
 const NTABS = [['all', 'INDEX', '全部筆記'], ['book', '讀書', '讀書'], ['ink', '手寫', '手寫']];
@@ -1254,7 +1259,7 @@ function viewSettings() {
        <input class="field" name="pw" type="password" autocomplete="current-password" placeholder="密碼（至少 6 個字元）" minlength="6" required>
        <div class="opts"><button class="pill dark" name="mode" value="in">登入</button><button class="pill" name="mode" value="up">第一次使用：註冊</button></div>
        <p class="muted" id="autherr" style="color:var(--red);margin:0"></p></form>`;
-  return `<h1 class="serif" style="margin:0 0 18px">設定</h1>
+  return `<h1 class="serif" style="margin:0 0 18px">設定 <span class="muted" style="font-size:13px;font-family:inherit">版本 ${APP_VER}</span></h1>
   <div class="card"><div class="label" style="margin-bottom:10px">帳號與同步</div>${acct}</div>
   <div class="card" id="habits"><div class="ch"><span class="label">每日的日常習慣</span><span class="muted" style="font-size:13px">可以在首頁勾選</span></div>
     <p class="muted" style="margin-top:0">登記每天想重複做的事。完成的日子會彙整到「分析」頁。</p>
@@ -1323,18 +1328,18 @@ document.addEventListener('click', e => {
     catcolor: () => { catOf(id).color = a.dataset.c; DB.save(); render(); },
     schedtab: () => { S.schedTab = a.dataset.k; go(a.dataset.k); },
     yshift: () => { S.year = (S.year || parse(S.date).getFullYear()) + +a.dataset.n; render(); },
-    addstk: () => { const L = pageOf(S.date, true), n = L.filter(i => i.t === 's').length; const it = { id: uid(), t: 's', k: a.dataset.k, x: .2, y: .14 + (n % 6) * .19, w: .3, r: 0 }; L.push(it); S.pSel = it.id; DB.save(); render(); },
-    addtxt: () => { const st = pageOf(S.date).filter(i => i.t === 's').pop(); editPageText({ id: uid(), t: 't', text: '', x: .64, y: st ? st.y : .14, fs: 6, c: PCOL[0], r: 0 }, true); },
-    psize: () => { const it = pageOf(S.date).find(i => i.id === S.pSel); if (!it) return; const f = +a.dataset.n > 0 ? 1.15 : 1 / 1.15; if (it.t === 's') it.w = Math.min(.9, Math.max(.12, it.w * f)); else it.fs = Math.min(16, Math.max(3, it.fs * f)); DB.save(); render(); },
-    prot: () => { const it = pageOf(S.date).find(i => i.id === S.pSel); if (it) { it.r = (it.r || 0) + +a.dataset.n; DB.save(); render(); } },
-    pcol: () => { const it = pageOf(S.date).find(i => i.id === S.pSel); if (it) { it.c = a.dataset.c; DB.save(); render(); } },
-    pedit: () => { const it = pageOf(S.date).find(i => i.id === S.pSel); if (it) editPageText(it, false); },
+    addstk: () => { const L = pageOf(S.pDate, true), n = L.filter(i => i.t === 's').length; const it = { id: uid(), t: 's', k: a.dataset.k, x: .2, y: .14 + (n % 6) * .19, w: .3, r: 0 }; L.push(it); S.pSel = it.id; DB.save(); render(); },
+    addtxt: () => { const st = pageOf(S.pDate).filter(i => i.t === 's').pop(); editPageText({ id: uid(), t: 't', text: '', x: .64, y: st ? st.y : .14, fs: 6, c: PCOL[0], r: 0 }, true); },
+    psize: () => { const it = pageOf(S.pDate).find(i => i.id === S.pSel); if (!it) return; const f = +a.dataset.n > 0 ? 1.15 : 1 / 1.15; if (it.t === 's') it.w = Math.min(.9, Math.max(.12, it.w * f)); else it.fs = Math.min(16, Math.max(3, it.fs * f)); DB.save(); render(); },
+    prot: () => { const it = pageOf(S.pDate).find(i => i.id === S.pSel); if (it) { it.r = (it.r || 0) + +a.dataset.n; DB.save(); render(); } },
+    pcol: () => { const it = pageOf(S.pDate).find(i => i.id === S.pSel); if (it) { it.c = a.dataset.c; DB.save(); render(); } },
+    pedit: () => { const it = pageOf(S.pDate).find(i => i.id === S.pSel); if (it) editPageText(it, false); },
     pmode: () => { S.pMode = S.pMode === 'ink' ? null : 'ink'; S.pSel = null; INK.undo = []; render(); },
     itool: () => { INK.tool = a.dataset.k; render(); },
     icol: () => { INK.color = a.dataset.c; if (INK.tool === 'eraser') INK.tool = 'pen'; render(); },
     isz: () => { INK.size = +a.dataset.n; if (INK.tool === 'eraser') INK.tool = 'pen'; render(); },
-    iundo: () => { const u = INK.undo.pop(), e = DB.d.journal['daily:' + S.date]; if (!u || !e) return; if (u.add) e.ink = e.ink.filter(s => s !== u.add); else e.ink.push(...u.del); DB.save(); window.__inkPaint?.(); },
-    pdel: () => { const e = DB.d.journal['daily:' + S.date]; if (e?.page) { e.page = e.page.filter(i => i.id !== S.pSel); S.pSel = null; DB.save(); render(); } },
+    iundo: () => { const u = INK.undo.pop(), e = DB.d.journal['daily:' + S.pDate]; if (!u || !e) return; if (u.add) e.ink = e.ink.filter(s => s !== u.add); else e.ink.push(...u.del); DB.save(); window.__inkPaint?.(); },
+    pdel: () => { const e = DB.d.journal['daily:' + S.pDate]; if (e?.page) { e.page = e.page.filter(i => i.id !== S.pSel); S.pSel = null; DB.save(); render(); } },
     newrange: () => openRange(null),
     editrange: () => openRange(id),
     arange: () => { S.anaRange = a.dataset.k; render(); },
@@ -1416,7 +1421,7 @@ document.addEventListener('submit', e => {
 setInterval(() => { if (S.view === 'week') { const n = $('.now'); if (n) n.style.top = (new Date().getHours() * 60 + new Date().getMinutes()) * 0.8 + 'px'; } }, 60000);
 render();
 Sync.init();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 </script>
 </body>
 </html>
