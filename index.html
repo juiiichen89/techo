@@ -316,7 +316,7 @@ textarea.plain{width:100%;border:0;outline:none;resize:vertical;background:#faf9
 .ptool .szb i{display:block;border-radius:50%;background:var(--ink)}
 .inked .cvwrap{background:#e7e3db}
 .inked canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.inked #ilive{z-index:2}
+.inked #ilive{z-index:3}.inked #ipred{z-index:2;pointer-events:none}
 .inked .stage{position:absolute;left:0;top:0;width:1000px;transform-origin:0 0;pointer-events:none;border:0;border-radius:2px;box-shadow:0 2px 14px rgba(0,0,0,.12);overflow:hidden}
 .inked .etool{gap:6px;padding:8px 12px;-webkit-user-select:none;user-select:none}
 .inked .etool.sub{padding-top:6px;padding-bottom:6px}
@@ -852,15 +852,15 @@ const PENS = [
   ['pencil', '鉛筆', '<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/>'],
   ['hl', '螢光筆', '<path d="M5 19h7M8 16l9-9 3 3-9 9H8z"/>'],
   ['eraser', '橡皮擦', '<path d="M4 16l8-8 6 6-5 5H8zM13 19h7"/>']];
-const INK = { pen: 'fountain', color: '#2f2c29', size: 7, hlColor: '#f0d264' };
-try { Object.assign(INK, JSON.parse(localStorage.getItem('techo-ink') || '{}')); } catch (e) {}
-const saveInkPrefs = () => localStorage.setItem('techo-ink', JSON.stringify({ pen: INK.pen, color: INK.color, size: INK.size, hlColor: INK.hlColor }));
+const INK = { pen: 'ball', color: '#2f2c29', size: 4, hlColor: '#f0d264', v: 2 };
+try { const o = JSON.parse(localStorage.getItem('techo-ink') || '{}'); if (o.v === 2) Object.assign(INK, o); } catch (e) {}
+const saveInkPrefs = () => localStorage.setItem('techo-ink', JSON.stringify({ pen: INK.pen, color: INK.color, size: INK.size, hlColor: INK.hlColor, v: 2 }));
 const segD = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l)); return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); };
 const penOf = s => s.pen || (s.tool === 'hl' ? 'hl' : 'fountain');
 const inkWidth = (s, p) => { const z = s.size, pen = penOf(s);
-  if (pen === 'ball') return z * .7;
-  if (pen === 'brush') return z * (.12 + p * 1.9);
-  return z * (.45 + p * 1.1); };
+  if (pen === 'ball') return z * .8;
+  if (pen === 'brush') return z * (.15 + p * 1.8);
+  return z * (.65 + p * .7); };
 const patCache = {};
 function pencilPattern(ctx, color) {
   if (patCache[color]) return patCache[color];
@@ -923,10 +923,11 @@ function openInkEditor(date) {
       <button class="tb" data-e="undo" title="復原">↶</button><button class="tb" data-e="redo" title="重做">↷</button>
       <span style="flex:1"></span><button class="pill" data-e="fit">符合頁面</button><span class="muted" id="izl" style="min-width:44px;text-align:right;font-size:12px"></span>
     </div><div class="etool sub"><span id="icols" style="display:contents"></span><span class="vs"></span>
-      <label class="szl">粗細 <input type="range" id="isz" min="2" max="24" step="1"></label><b id="iszv" class="muted" style="font-size:12px;width:20px"></b></div>
-    <div class="cvwrap" id="iwrap"><div class="jpage stage" id="istage">${ent.page.map(pageItem).join('')}</div><canvas id="ibase"></canvas><canvas id="ilive"></canvas></div>`;
+      <label class="szl">粗細 <input type="range" id="isz" min="1" max="20" step="1"></label><b id="iszv" class="muted" style="font-size:12px;width:20px"></b></div>
+    <div class="cvwrap" id="iwrap"><div class="jpage stage" id="istage">${ent.page.map(pageItem).join('')}</div><canvas id="ibase"></canvas><canvas id="ipred"></canvas><canvas id="ilive"></canvas></div>`;
   const wrap = $('#iwrap', host), stage = $('#istage', host), base = $('#ibase', host), live = $('#ilive', host);
-  const bctx = base.getContext('2d'), lctx = live.getContext('2d', { desynchronized: true });
+  const pred = $('#ipred', host), bctx = base.getContext('2d'), lctx = live.getContext('2d', { desynchronized: true }), pctx = pred.getContext('2d');
+  let dirty = false; const persist = () => { if (dirty) { dirty = false; DB.save(); } }, saveSoon = debounce(persist, 3000);
   const v = { x: 0, y: 0, z: 1 }; let dpr = 1, W = 0, H = 0;
   const drawUI = () => {
     $('#ipens', host).innerHTML = PENS.map(([k, l, p]) => `<button class="tb pen ${INK.pen === k ? 'on' : ''}" data-pen="${k}" title="${l}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${p}</svg><small>${l}</small></button>`).join('');
@@ -936,7 +937,7 @@ function openInkEditor(date) {
   };
   const fit = () => {
     const r = wrap.getBoundingClientRect(); W = r.width; H = r.height; dpr = window.devicePixelRatio || 1;
-    for (const c of [base, live]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    for (const c of [base, live, pred]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     return r;
   };
   const fitPage = () => { fit(); const z = W < 700 ? (W - 12) / 1000 : Math.min((W - 40) / 1000, (H - 40) / 1300); v.z = z; v.x = (W - 1000 * z) / 2; v.y = W < 700 ? 6 : (H - 1300 * z) / 2; apply(); };
@@ -955,8 +956,9 @@ function openInkEditor(date) {
     const d = Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) * v.z; return Math.max(.18, Math.min(.75, .75 - d * .012));
   };
   const addPt = e => {
-    const [x, y] = toPage(e), P = cur.pts, prev = P[P.length - 1];
+    let [x, y] = toPage(e); const P = cur.pts, prev = P[P.length - 1];
     if (prev && Math.hypot(x - prev[0], y - prev[1]) * v.z < .6) return false;
+    if (prev && P.length > 1) { x = prev[0] * .28 + x * .72; y = prev[1] * .28 + y * .72; } // 輕微平滑，減少手抖
     let p = pressureOf(e, prev, [x, y]); if (prev) p = prev[2] * .6 + p * .4;
     P.push([+x.toFixed(1), +y.toFixed(1), +p.toFixed(3)]); return true;
   };
@@ -973,10 +975,21 @@ function openInkEditor(date) {
     addPt(e); clearLive(); lctx.save(); inkStyle(lctx, cur); if (!isPath(cur)) { lctx.beginPath(); lctx.arc(cur.pts[0][0], cur.pts[0][1], inkWidth(cur, cur.pts[0][2]) / 2, 0, 7); lctx.fill(); } lctx.restore();
   };
   const endStroke = () => {
-    if (!cur) return; const c = cur; cur = null;
-    if (c.erase) { if (c.hit.length) { undo.push({ del: c.hit }); redo.length = 0; saveLater(); } return; }
+    clearPred(); if (!cur) return; const c = cur; cur = null;
+    if (c.erase) { if (c.hit.length) { undo.push({ del: c.hit }); redo.length = 0; dirty = true; saveSoon(); } return; }
     delete c.drawn; ent.ink.push(c); undo.push({ add: c }); redo.length = 0;
-    renderInk(bctx, c); clearLive(); saveLater();
+    renderInk(bctx, c); clearLive(); dirty = true; saveSoon();
+  };
+  let pbox = null;
+  const clearPred = () => { if (!pbox) return; pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.clearRect(pbox[0] - 40, pbox[1] - 40, pbox[2] - pbox[0] + 80, pbox[3] - pbox[1] + 80); pbox = null; };
+  const drawPred = e => { // 預測筆尖位置，降低體感延遲（瀏覽器支援時）
+    clearPred(); if (!cur || cur.erase || isPath(cur) || !e.getPredictedEvents) return;
+    const pe = e.getPredictedEvents(); if (!pe.length) return;
+    const last = cur.pts[cur.pts.length - 1], r = wrap.getBoundingClientRect();
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0); pctx.lineCap = pctx.lineJoin = 'round'; pctx.strokeStyle = cur.color; pctx.lineWidth = inkWidth(cur, last[2]) * v.z;
+    pctx.beginPath(); const sx = last[0] * v.z + v.x, sy = last[1] * v.z + v.y; pctx.moveTo(sx, sy); let bx = [sx, sy, sx, sy];
+    for (const q of pe) { const x = q.clientX - r.left, y = q.clientY - r.top; pctx.lineTo(x, y); bx = [Math.min(bx[0], x), Math.min(bx[1], y), Math.max(bx[2], x), Math.max(bx[3], y)]; }
+    pctx.stroke(); pbox = bx.map(n => n * dpr);
   };
   const cancelStroke = () => { if (cur?.erase && cur.hit.length) { ent.ink.push(...cur.hit); apply(); } else if (cur) clearLive(); cur = null; };
   function eraseAt(p) {
@@ -986,7 +999,7 @@ function openInkEditor(date) {
   live.addEventListener('pointerdown', e => {
     if (e.pointerType === 'touch' && cur && !cur.byTouch) return; // 寫字時忽略手掌
     try { live.setPointerCapture(e.pointerId); } catch (_) {} ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.pointerType });
-    if (e.pointerType === 'pen') { lastPen = Date.now(); if (!DB.d.settings.fingerPan) { DB.d.settings.fingerPan = true; saveLater(); toast('偵測到觸控筆：手指改用來移動、縮放'); } }
+    if (e.pointerType === 'pen') { lastPen = Date.now(); if (!DB.d.settings.fingerPan) { DB.d.settings.fingerPan = true; dirty = true; saveSoon(); toast('偵測到觸控筆：手指改用來移動、縮放'); } }
     const touches = [...ptrs.values()].filter(p => p.t === 'touch');
     if (touches.length >= 2) { // 雙指：縮放＋移動，取消剛開始的手指筆畫
       if (cur && cur.byTouch) cancelStroke();
@@ -1007,6 +1020,7 @@ function openInkEditor(date) {
     if (cur.erase) { eraseAt(toPage(e)); return; }
     let added = false; for (const ev of list) added = addPt(ev) || added;
     if (added) liveDraw();
+    drawPred(e);
   });
   const up = e => {
     ptrs.delete(e.pointerId);
@@ -1024,16 +1038,17 @@ function openInkEditor(date) {
     if (b.dataset.pen) { INK.pen = b.dataset.pen; saveInkPrefs(); drawUI(); return; }
     if (b.dataset.col) { if (INK.pen === 'hl') INK.hlColor = b.dataset.col; else { INK.color = b.dataset.col; if (INK.pen === 'eraser') INK.pen = 'fountain'; } saveInkPrefs(); drawUI(); return; }
     const k = b.dataset.e;
-    if (k === 'close') { window.removeEventListener('resize', onResize); DB.save(); host.remove(); render(); }
+    if (k === 'close') { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', persist); dirty = true; persist(); host.remove(); render(); }
     if (k === 'fit') fitPage();
     if (k === 'undo' || k === 'redo') { const from = k === 'undo' ? undo : redo, to = k === 'undo' ? redo : undo, u = from.pop(); if (!u) return;
       const add = k === 'undo' ? !!u.del : !!u.add, list = u.add ? [u.add] : u.del;
       if (add) ent.ink.push(...list); else ent.ink = ent.ink.filter(s => !list.includes(s));
-      to.push(u); apply(); saveLater(); }
+      to.push(u); apply(); dirty = true; saveSoon(); }
   });
   $('#isz', host).oninput = e => { INK.size = +e.target.value; $('#iszv', host).textContent = INK.size; if (INK.pen === 'eraser') { INK.pen = 'fountain'; drawUI(); } saveInkPrefs(); };
   const onResize = () => { const oldW = W; fit(); if (oldW && Math.abs(oldW - W) > 40) fitPage(); else apply(); };
   window.addEventListener('resize', onResize);
+  const onHide = () => { if (document.hidden) persist(); }; document.addEventListener('visibilitychange', onHide); window.addEventListener('pagehide', persist);
   drawUI(); fitPage();
   window.__ink = { v, ent, paintBase };
 }
@@ -1065,7 +1080,7 @@ function editPageText(it, isNew) {
     if (b.dataset.m === 'save') { const L = pageOf(S.pDate, true); if (!it.text.trim()) { if (!isNew) L.splice(L.indexOf(it), 1); } else if (isNew) { L.push(it); S.pSel = it.id; } DB.save(); closeModal(); render(); }
   });
 }
-const APP_VER = '12.23-2';
+const APP_VER = '12.23-3';
 after.runner = () => setupPage();
 function setupPage() {
   const pg = $('#jpage'); if (!pg) return;
