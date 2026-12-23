@@ -301,7 +301,7 @@ textarea.plain{width:100%;border:0;outline:none;resize:vertical;background:#faf9
 
 /* 手帳頁（貼紙＋手寫字） */
 .jpage{position:relative;aspect-ratio:1/1.3;container-type:inline-size;background:#fdfbf6;border:1px solid var(--line);border-radius:6px;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;
-  background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(8.6cqw - 1px),#ece6da calc(8.6cqw - 1px),#ece6da 8.6cqw);background-position:0 5cqw}
+  background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(6.6154% - 1px),#ece6da calc(6.6154% - 1px),#ece6da 6.6154%)}
 .jpage .pi{position:absolute;touch-action:none;transform:translate(-50%,-50%) rotate(var(--r,0deg));cursor:grab;line-height:1.35;white-space:pre;font-family:Iansui,'Noto Sans TC',sans-serif}
 .jpage .pi img{display:block;width:100%;pointer-events:none;-webkit-user-drag:none}
 .jpage .pi.sel{z-index:2;outline:1.5px dashed #b9a98c;outline-offset:3px}
@@ -334,6 +334,10 @@ textarea.plain{width:100%;border:0;outline:none;resize:vertical;background:#faf9
   .inked .szl input{width:90px}
   .inked #izl{display:none}}
 .jpage.view{cursor:pointer}
+.jpage .pi.ph{background:#fff;padding:1.6cqw 1.6cqw 4.5cqw;box-shadow:0 .3cqw 1.4cqw rgba(60,50,40,.22)}
+.jpage .pi.ph.nofr{padding:0;background:none;box-shadow:0 .2cqw .8cqw rgba(60,50,40,.18)}
+.jpage .pi.ph img{display:block;width:100%;height:auto;object-fit:cover;background:#ece8e0}
+.jpage .pi.ph.missing img{background:repeating-linear-gradient(45deg,#ece8e0 0 1cqw,#e2ddd3 1cqw 2cqw)}
 .jpage .pi .hdl{position:absolute;right:calc(-14px * var(--iz,1));bottom:calc(-14px * var(--iz,1));width:calc(26px * var(--iz,1));height:calc(26px * var(--iz,1));border-radius:50%;background:#fff;border:calc(2px * var(--iz,1)) solid #b39b74;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .jpage .pi.sel{outline-width:calc(1.5px * var(--iz,1));outline-offset:calc(4px * var(--iz,1))}
 .inked .stkpanel{display:flex;gap:8px;align-items:center;overflow-x:auto;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);scrollbar-width:thin}
@@ -935,7 +939,7 @@ function openInkEditor(date) {
   const host = document.createElement('div'); host.className = 'ed inked'; document.body.appendChild(host);
   host.innerHTML = `<div class="etool">
       <button class="pill dark" data-e="close">完成</button><span class="vs"></span>
-      <span id="ipens" style="display:contents"></span><button class="tb pen" data-e="stk" id="istkb" title="貼紙・紙膠帶"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/></svg><small>貼紙</small></button><span class="vs"></span>
+      <span id="ipens" style="display:contents"></span><button class="tb pen" data-e="stk" id="istkb" title="貼紙・紙膠帶"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/></svg><small>貼紙</small></button><button class="tb pen" data-e="photo" title="從相簿加入照片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 8"/></svg><small>照片</small></button><input type="file" id="iphoto" accept="image/*" multiple hidden><span class="vs"></span>
       <button class="tb" data-e="undo" title="復原">↶</button><button class="tb" data-e="redo" title="重做">↷</button>
       <span style="flex:1"></span><button class="pill" data-e="fit">符合頁面</button><span class="muted" id="izl" style="min-width:44px;text-align:right;font-size:12px"></span>
     </div><div class="etool sub"><span id="icols" style="display:contents"></span><label class="cpick" title="自由選色"><input type="color" id="icp"></label><input class="hex" id="ihex" maxlength="7" placeholder="#色碼" spellcheck="false" autocomplete="off"><span class="vs"></span>
@@ -969,11 +973,11 @@ function openInkEditor(date) {
   const toPage = e => { const r = wrap.getBoundingClientRect(); return [(e.clientX - r.left - v.x) / v.z, (e.clientY - r.top - v.y) / v.z]; };
   const zoomAt = (nz, cx, cy) => { nz = Math.min(6, Math.max(.15, nz)); v.x = cx - (cx - v.x) * nz / v.z; v.y = cy - (cy - v.y) * nz / v.z; v.z = nz; apply(); };
   // —— 貼紙・紙膠帶・文字（選取工具）——
-  const renderItems = () => { stage.innerHTML = ent.page.map(pageItem).join(''); drawSel(); };
+  const renderItems = () => { stage.innerHTML = ent.page.map(pageItem).join(''); PH.hydrate(stage); drawSel(); };
   const selItem = () => ent.page.find(i => i.id === S.pSel);
   function drawSel() {
     const it = selItem(), bar = $('#isel', host); if (!bar) return; bar.hidden = !it || INK.pen !== 'select'; if (!it) return;
-    bar.innerHTML = `<button data-s="smaller">縮小</button><button data-s="bigger">放大</button><button data-s="rl">↺</button><button data-s="rr">↻</button><button data-s="front">移到最上層</button><button data-s="back">移到最下層</button>${it.t === 't' ? '<button data-s="edit">編輯文字</button>' : ''}<button data-s="del" style="color:#b55">刪除</button>`;
+    bar.innerHTML = `<button data-s="smaller">縮小</button><button data-s="bigger">放大</button><button data-s="rl">↺</button><button data-s="rr">↻</button><button data-s="front">移到最上層</button><button data-s="back">移到最下層</button>${it.t === 't' ? '<button data-s="edit">編輯文字</button>' : ''}${it.t === 'p' ? `<button data-s="frame">${it.frame === false ? '加白框' : '去白框'}</button>` : ''}<button data-s="del" style="color:#b55">刪除</button>`;
   }
   const snap = () => JSON.stringify(ent.page);
   const commitPage = before => { const after = snap(); if (after !== before) { undo.push({ pg: [before, after] }); redo.length = 0; dirty = true; saveSoon(); } };
@@ -1005,7 +1009,7 @@ function openInkEditor(date) {
     const { it, el } = drag, p = toPage(e);
     if (Math.hypot(p[0] - drag.p0[0], p[1] - drag.p0[1]) * v.z > 3) drag.moved = true;
     if (drag.handle) { const cx = it.x * 1000, cy = it.y * 1000, f = Math.hypot(p[0] - cx, p[1] - cy) / drag.d0, a = Math.atan2(p[1] - cy, p[0] - cx);
-      if (it.t === 's') { it.w = Math.min(1.2, Math.max(.05, drag.w0 * f)); el.style.width = it.w * 100 + '%'; } else { it.fs = Math.min(20, Math.max(2, drag.fs0 * f)); el.style.fontSize = it.fs + 'cqw'; }
+      if (it.t !== 't') { it.w = Math.min(1.2, Math.max(.05, drag.w0 * f)); el.style.width = it.w * 100 + '%'; } else { it.fs = Math.min(20, Math.max(2, drag.fs0 * f)); el.style.fontSize = it.fs + 'cqw'; }
       it.r = Math.round(drag.r0 + (a - drag.a0) * 180 / Math.PI); el.style.setProperty('--r', it.r + 'deg'); return; }
     it.x = drag.x0 + (p[0] - drag.p0[0]) / 1000; it.y = drag.y0 + (p[1] - drag.p0[1]) / 1000;
     el.style.left = it.x * 100 + '%'; el.style.top = it.y / 1.3 * 100 + '%';
@@ -1016,10 +1020,11 @@ function openInkEditor(date) {
     if (b.dataset.add) { addItem(b.dataset.add); return; }
     const it = selItem(); if (!it) return; const before = snap(), k = b.dataset.s;
     if (k === 'edit') return editPageText(it, false, () => { renderItems(); commitPage(before); });
-    if (k === 'smaller' || k === 'bigger') { const f = k === 'bigger' ? 1.15 : 1 / 1.15; if (it.t === 's') it.w = Math.min(1.2, Math.max(.05, it.w * f)); else it.fs = Math.min(20, Math.max(2, it.fs * f)); }
+    if (k === 'smaller' || k === 'bigger') { const f = k === 'bigger' ? 1.15 : 1 / 1.15; if (it.t !== 't') it.w = Math.min(1.2, Math.max(.05, it.w * f)); else it.fs = Math.min(20, Math.max(2, it.fs * f)); }
     if (k === 'rl' || k === 'rr') it.r = (it.r || 0) + (k === 'rr' ? 5 : -5);
     if (k === 'front' || k === 'back') { ent.page = ent.page.filter(i => i !== it); k === 'front' ? ent.page.push(it) : ent.page.unshift(it); }
     if (k === 'del') { ent.page = ent.page.filter(i => i !== it); S.pSel = null; }
+    if (k === 'frame') it.frame = it.frame === false;
     renderItems(); commitPage(before);
   });
   // —— 書寫 ——
@@ -1121,6 +1126,7 @@ function openInkEditor(date) {
     const k = b.dataset.e;
     if (k === 'stk') { $('#istk', host).hidden = !$('#istk', host).hidden; drawUI(); onResize(); return; }
     if (k === 'text') { addText(); return; }
+    if (k === 'photo') { $('#iphoto', host).click(); return; }
     if (k === 'close') { window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', persist); dirty = true; persist(); S.pSel = null; host.remove(); render(); }
     if (k === 'fit') fitPage();
     if (k === 'undo' || k === 'redo') { const from = k === 'undo' ? undo : redo, to = k === 'undo' ? redo : undo, u = from.pop(); if (!u) return;
@@ -1129,6 +1135,18 @@ function openInkEditor(date) {
       if (add) ent.ink.push(...list); else ent.ink = ent.ink.filter(s => !list.includes(s));
       to.push(u); apply(); dirty = true; saveSoon(); }
   });
+  $('#iphoto', host).onchange = async e => {
+    const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+    const before = snap(); let last = null; toast(files.length > 1 ? `加入 ${files.length} 張照片中…` : '加入照片中…');
+    for (const [i, f] of files.entries()) {
+      try { const { blob, ar } = await shrinkPhoto(f), pid = await PH.add(blob);
+        const cx = (W / 2 - v.x) / v.z / 1000 + i * .04, cy = (H / 2 - v.y) / v.z / 1000 + i * .04;
+        last = { id: uid(), t: 'p', pid, ar, x: Math.min(.9, Math.max(.1, cx)), y: Math.min(1.2, Math.max(.1, cy)), w: ar > 1.2 ? .34 : .44, r: Math.round(Math.random() * 6 - 3) };
+        ent.page.push(last);
+      } catch (err) { toast(err.message || '無法加入這張照片'); }
+    }
+    if (last) { S.pSel = last.id; INK.pen = 'select'; renderItems(); commitPage(before); drawUI(); }
+  };
   function setColor(c) {
     if (INK.pen === 'hl') INK.hlColor = c; else { INK.color = c; if (INK.pen === 'eraser' || INK.pen === 'select') INK.pen = 'ball'; }
     const it = selItem(); if (it && it.t === 't' && INK.pen === 'select') { const before = snap(); it.c = c; renderItems(); commitPage(before); }
@@ -1147,12 +1165,48 @@ function openInkEditor(date) {
   renderItems(); drawUI(); fitPage();
   window.__ink = { v, get ent() { return ent; }, paintBase };
 }
+/* ===== 照片：本機 IndexedDB ＋ Supabase Storage（私人 bucket「photos」）===== */
+const PH = {
+  db: null, urls: {}, warned: false,
+  pending: (() => { try { return JSON.parse(localStorage.getItem('techo-photo-pending') || '[]'); } catch { return []; } })(),
+  open() { return this.db || (this.db = new Promise((res, rej) => { const r = indexedDB.open('techo-photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  async get(id) { try { const db = await this.open(); return await new Promise(res => { const q = db.transaction('p').objectStore('p').get(id); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } },
+  async put(id, blob) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('p', 'readwrite'); t.objectStore('p').put(blob, id); t.oncomplete = res; t.onerror = () => rej(t.error); }); },
+  path(id) { return `${Sync.user.id}/${id}.jpg`; },
+  async url(id) {
+    if (this.urls[id]) return this.urls[id];
+    let b = await this.get(id);
+    if (!b && sb && Sync.user) { const { data, error } = await sb.storage.from('photos').download(this.path(id)); if (!error && data) { b = data; this.put(id, b).catch(() => {}); } }
+    return b ? (this.urls[id] = URL.createObjectURL(b)) : null;
+  },
+  savePending() { localStorage.setItem('techo-photo-pending', JSON.stringify(this.pending)); },
+  async upload(id) {
+    if (!sb || !Sync.user) return false; const b = await this.get(id); if (!b) return true;
+    const { error } = await sb.storage.from('photos').upload(this.path(id), b, { upsert: true, contentType: 'image/jpeg' });
+    if (error) { console.warn('photo upload', error); if (!this.warned && navigator.onLine) { this.warned = true; toast('照片先存在這台裝置；雲端照片空間尚未設定好，設定後會自動上傳'); } return false; }
+    return true;
+  },
+  async flush() { for (const id of [...this.pending]) if (await this.upload(id)) { this.pending = this.pending.filter(x => x !== id); this.savePending(); } },
+  async add(blob) { const id = uid(); await this.put(id, blob); this.urls[id] = URL.createObjectURL(blob); this.pending.push(id); this.savePending(); this.flush(); return id; },
+  hydrate(root) { root?.querySelectorAll('img[data-photo]').forEach(async img => { if (img.getAttribute('src')) return; const u = await this.url(img.dataset.photo); if (u) img.src = u; else img.closest('.pi')?.classList.add('missing'); }); }
+};
+function shrinkPhoto(file, max = 1600) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); URL.revokeObjectURL(u);
+      c.toBlob(b => b ? res({ blob: b, ar: h / w }) : rej(new Error('轉檔失敗')), 'image/jpeg', .82); };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('無法讀取這張圖片')); };
+    im.src = u;
+  });
+}
 const STK_KEYS = ['bg', 'lg', 'dg', 'bs', 'ls', 'ds'];
 const pageOf = (d, make) => { const k = 'daily:' + d; let e = DB.d.journal[k]; if (!e && make) e = DB.d.journal[k] = {}; if (e && make && !e.page) e.page = []; return e?.page || []; };
 function pageItem(it) {
   const st = `left:${it.x * 100}%;top:${it.y / 1.3 * 100}%;--r:${it.r || 0}deg`;
   const sel = S.pSel === it.id, h = sel ? '<i class="hdl"></i>' : '';
   if (it.t === 's') return `<div class="pi ${sel ? 'sel' : ''}" data-pid="${it.id}" style="${st};width:${it.w * 100}%"><img src="${STK[it.k]}" alt="">${h}</div>`;
+  if (it.t === 'p') return `<div class="pi ph ${it.frame === false ? 'nofr' : ''} ${sel ? 'sel' : ''}" data-pid="${it.id}" style="${st};width:${it.w * 100}%"><img data-photo="${it.pid}" alt="" style="aspect-ratio:${(1 / it.ar).toFixed(4)}">${h}</div>`;
   return `<div class="pi ${sel ? 'sel' : ''}" data-pid="${it.id}" style="${st};font-size:${it.fs}cqw;color:${it.c}">${esc(it.text)}${h}</div>`;
 }
 function pageCard(d) {
@@ -1172,9 +1226,9 @@ function editPageText(it, isNew, done) {
     if (b.dataset.m === 'save') { const L = pageOf(S.pDate, true); if (!it.text.trim()) { if (!isNew) L.splice(L.indexOf(it), 1); } else if (isNew) { L.push(it); S.pSel = it.id; } DB.save(); closeModal(); done ? done() : render(); }
   });
 }
-const APP_VER = '12.23-4';
+const APP_VER = '12.23-5';
 after.runner = () => setupPage();
-function setupPage() { if ($('#jpage')) paintPageInk(); }
+function setupPage() { if ($('#jpage')) { paintPageInk(); PH.hydrate($('#jpage')); } }
 after.diary = setupPage;
 /* ================= 筆記（手寫＋文字） ================= */
 const MONTHS = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
@@ -1418,9 +1472,9 @@ const Sync = {
     const { data } = await sb.auth.getSession();
     this.user = data.session?.user || null;
     sb.auth.onAuthStateChange((ev, sess) => { this.user = sess?.user || null; if (!this.user) this.set('off'); });
-    if (this.user) await this.pull(); else this.set('off');
+    if (this.user) { await this.pull(); PH.flush(); } else this.set('off');
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && this.user) this.pull(); });
-    window.addEventListener('online', () => this.user && this.pull());
+    window.addEventListener('online', () => { if (this.user) { this.pull(); PH.flush(); } });
   },
   async remote() {
     const { data, error } = await sb.from('planner_data').select('data,updated_at').eq('user_id', this.user.id).maybeSingle();
@@ -1484,11 +1538,13 @@ const Sync = {
     if (!data.session) throw new Error('需要 Email 確認：請到 Supabase 把 Confirm email 關掉');
     this.user = data.session.user;
     this.meta.remoteAt = null; this.saveMeta();
+    setTimeout(() => PH.flush(), 3000);
     await this.pull();
   },
   async signOut() {
     await sb.auth.signOut(); this.user = null;
     localStorage.removeItem(DB_KEY); localStorage.removeItem(SYNC_KEY); this.meta = {};
+    try { indexedDB.deleteDatabase('techo-photos'); } catch (e) {} PH.db = null; PH.urls = {}; PH.pending = []; PH.savePending();
     DB.d = DEFAULT(); this.set('off'); render();
   }
 };
