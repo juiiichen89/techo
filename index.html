@@ -428,7 +428,32 @@ html[data-theme=dark] .modal,html[data-theme=dark] #mbox{background:var(--panel)
 .mwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
 @media (max-width:900px){.mwrap{grid-template-columns:1fr}}
 @media (max-width:600px){.mday{min-height:64px;padding:2px}.mev{font-size:9.5px;padding:0 2px}.mday .n{font-size:11px}.mday.td .n b,.mday .n b{width:18px;height:18px}}
-@media (max-width:600px){.wtool{gap:6px}.wtool h2{font-size:18px;margin:0 2px}.wtool .iconbtn{width:32px;height:32px}.wtool .seg button{padding:6px 10px}}
+@media (max-width:600px){.wtool{gap:4px}.wtool h2{font-size:17px;margin:0 1px}.wtool .pill{padding:5px 10px}.wtool .iconbtn{width:32px;height:32px}.wtool .seg button{padding:6px 10px}}
+.tm-h{display:flex;align-items:center;gap:6px;margin-bottom:6px}.tm-h h3{margin:0;font-size:17px;color:var(--muted);font-weight:500}
+.tm-x{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--muted);font-size:16px}.tm-x.on{color:#c9a13b}
+.tm-title{width:100%;border:0;border-bottom:1.5px solid var(--line);background:none;font-size:22px;padding:8px 2px 10px;outline:none;color:var(--ink);font-family:inherit;margin-bottom:6px}
+.tm-title:focus{border-color:var(--ink)}
+.tm-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.tm-row.top{align-items:flex-start}
+.tm-l{width:42px;flex:none;font-size:14px;color:var(--muted)}
+.tm-opts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;flex:1}
+.tm-opts>button,.tm-date{border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;background:var(--panel);color:var(--ink);position:relative;white-space:nowrap}
+.tm-opts>button.on,.tm-date.on{background:var(--ink);color:var(--on);border-color:var(--ink)}
+.tm-date input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.tm-cols{display:flex;gap:9px;flex-wrap:wrap}
+.tm-c{width:30px;height:30px;border-radius:50%;border:2px solid var(--panel);box-shadow:0 0 0 1px var(--line);position:relative}
+.tm-c.none{background:repeating-linear-gradient(135deg,var(--panel) 0 5px,var(--soft) 5px 7px)}
+.tm-c.on{box-shadow:0 0 0 2px var(--ink)}
+.tm-c.on::after{content:'✓';position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:#3a3631}
+.tm-step{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.tm-step button{width:40px;height:36px;font-size:18px;color:var(--ink)}.tm-step button:disabled{opacity:.3}
+.tm-step b{min-width:52px;text-align:center;font-weight:500;font-size:15px}
+.tm-time{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:15px;background:var(--field);color:var(--ink);font-family:inherit}
+.tm-more{display:flex;gap:10px;align-items:baseline;width:100%;padding:14px 2px;font-size:14px;color:var(--ink);text-align:left}.tm-more .muted{font-size:12px}
+.tm-moreb{border-top:1px solid var(--line)}
+.tm-save{display:block;width:100%;margin-top:14px;background:var(--ink);color:var(--on);border-radius:14px;padding:14px;font-size:16px;font-weight:500;position:sticky;bottom:0;box-shadow:0 -8px 12px var(--panel)}
+.mev.c{color:#2a2723}
+.mdot{width:9px;height:9px;border-radius:50%;flex:none}
+@media (max-width:600px){.mbox{padding:18px 18px 14px}.tm-l{width:36px;font-size:13px}.tm-opts>button,.tm-date{padding:7px 11px;font-size:13.5px}.tm-c{width:28px;height:28px}.tm-cols{gap:7px}}
 .theme{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .theme button{border:1.5px solid var(--line);border-radius:14px;padding:10px 6px;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink)}
 .theme button.on{border-color:var(--ink)}
@@ -495,9 +520,11 @@ function occurs(t, d) {
     case 'weekly': return a.getDay() === b.getDay();
     case 'monthly': return a.getDate() === b.getDate();
     case 'yearly': return a.getDate() === b.getDate() && a.getMonth() === b.getMonth();
-    default: return d === t.date;
+    default: return d <= endOf(t);
   }
 }
+const endOf = t => t.repeat === 'none' && t.days > 1 ? addDays(t.date, t.days - 1) : t.date;
+const TCOL = [['', '預設'], ['#e9b2a6', '紅'], ['#f0c98e', '橘'], ['#e7d98b', '黃'], ['#b7d3a6', '綠'], ['#a8cbe1', '藍'], ['#c5b5e1', '紫'], ['#e7b7cf', '粉']];
 const isDone = (t, d) => t.repeat === 'none' ? !!t.done : !!(t.doneOn || {})[d];
 function toggleDone(t, d) {
   if (t.repeat === 'none') t.done = !t.done;
@@ -506,10 +533,10 @@ function toggleDone(t, d) {
 }
 function todosOn(d, withOverdue = true) {
   const list = DB.d.todos.filter(t => occurs(t, d));
-  if (withOverdue && d === today()) DB.d.todos.forEach(t => { if (t.repeat === 'none' && !t.done && t.date < d) list.push({ ...t, _od: true, _ref: t }); });
+  if (withOverdue && d === today()) DB.d.todos.forEach(t => { if (t.repeat === 'none' && !t.done && endOf(t) < d) list.push({ ...t, _od: true, _ref: t }); });
   return list.sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : 1);
 }
-function newTodo(o) { return Object.assign({ id: uid(), title: '', date: today(), due: '', repeat: 'none', time: '', dur: 60, note: '', subs: [], tags: [], star: false, done: false, doneOn: {} }, o); }
+function newTodo(o) { return Object.assign({ id: uid(), title: '', date: today(), due: '', repeat: 'none', time: '', dur: 60, days: 1, color: '', note: '', subs: [], tags: [], star: false, done: false, doneOn: {} }, o); }
 
 /* ================= 手帳時間（引導式書寫）設定 ================= */
 const WHY = {
@@ -653,27 +680,42 @@ function viewDaily() {
 function openTodo(id, preset = {}) {
   const orig = id ? DB.d.todos.find(t => t.id === id) : null;
   const t = orig ? JSON.parse(JSON.stringify(orig)) : newTodo({ date: S.view === 'daily' ? S.date : today(), ...preset });
-  const R = [['none', '無'], ['daily', '每天'], ['weekday', '平日'], ['weekly', '每週'], ['monthly', '每月'], ['yearly', '每年']];
+  t.days = t.days || 1; t.color = t.color || '';
+  const R = [['none', '不重複'], ['daily', '每天'], ['weekday', '平日'], ['weekly', '每週'], ['monthly', '每月'], ['yearly', '每年']];
+  const DUR = [[30, '30分'], [60, '1小時'], [90, '1.5小時'], [120, '2小時'], [180, '3小時']];
+  let more = !!(orig && (t.repeat !== 'none' || t.due || t.note || t.subs.length || t.tags.length)), timeOn = !!t.time;
+  const md = d => { const x = parse(d); return `${x.getMonth() + 1}/${x.getDate()}（${WD[x.getDay()]}）`; };
   const draw = () => {
-    $('#mbox').innerHTML = `<div class="ch"><h3>${orig ? '編輯' : '新增'} TO-DO</h3><div class="opts">
-      <button data-m="star" class="${t.star ? 'on' : ''}">★</button>${orig ? '<button data-m="del">刪除</button>' : ''}<button data-m="save" class="on">${orig ? '儲存' : '新增'}</button><button data-m="close">✕</button></div></div>
-      <input class="field" id="tt" placeholder="要做什麼？" value="${esc(t.title)}" style="font-size:18px">
-      <div class="mrow"><label>日期</label><div class="opts">
-        <button data-m="d0" class="${t.date === today() ? 'on' : ''}">今天</button><button data-m="d1" class="${t.date === addDays(today(), 1) ? 'on' : ''}">明天</button>
-        <input type="date" id="td" value="${t.date}"></div></div>
-      <div class="mrow"><label>期限</label><div class="opts"><button data-m="nodue" class="${!t.due ? 'on' : ''}">無</button><input type="date" id="tdue" value="${t.due}"></div></div>
-      <div class="mrow"><label>重複</label><div class="opts">${R.map(([k, l]) => `<button data-rep="${k}" class="${t.repeat === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
-      <div class="mrow"><label>時間（設定後會出現在行程的時間軸）</label><div class="opts"><button data-m="notime" class="${!t.time ? 'on' : ''}">無</button><input type="time" id="ttime" value="${t.time}">
-        <span class="muted">長度</span><input type="number" id="tdur" min="15" step="15" value="${t.dur}" style="width:80px"><span class="muted">分鐘</span></div></div>
-      <div class="mrow"><label>備忘</label><textarea class="field" id="tnote" rows="3">${esc(t.note)}</textarea></div>
-      <div class="mrow"><label>子任務</label><div class="subs">${t.subs.map((s, i) => `<div><button class="chk ${s.done ? 'on' : ''}" data-sub="${i}"></button><input type="text" data-subt="${i}" value="${esc(s.t)}"><button class="muted" data-subdel="${i}">×</button></div>`).join('')}
-        <div><span style="width:20px"></span><input type="text" id="newsub" placeholder="＋ 子任務，按 Enter"></div></div></div>
-      <div class="mrow"><label>分類（用逗號分隔）</label><input class="field" id="ttags" value="${esc(t.tags.join(', '))}" placeholder="工作, 生活"></div>`;
-    $('#tt').focus();
+    const td = today(), quick = [[td, '今天'], [addDays(td, 1), '明天'], [addDays(td, 2), '後天']], isQuick = quick.some(q => q[0] === t.date);
+    $('#mbox').innerHTML = `<div class="tm-h"><h3>${orig ? '編輯' : '新增'}</h3><span style="flex:1"></span>
+      <button class="tm-x ${t.star ? 'on' : ''}" data-m="star" title="星號">★</button>${orig ? '<button class="tm-x" data-m="del" title="刪除">🗑</button>' : ''}<button class="tm-x" data-m="close">✕</button></div>
+      <input class="tm-title" id="tt" placeholder="要做什麼？" value="${esc(t.title)}" autocomplete="off">
+      <div class="tm-row"><span class="tm-l">顏色</span><div class="tm-cols">${TCOL.map(([c, l]) => `<button class="tm-c ${t.color === c ? 'on' : ''} ${c ? '' : 'none'}" data-col="${c}" title="${l}" style="${c ? `background:${c}` : ''}"></button>`).join('')}</div></div>
+      <div class="tm-row"><span class="tm-l">日期</span><div class="tm-opts">${quick.map(([d, l]) => `<button class="${t.date === d ? 'on' : ''}" data-date="${d}">${l}</button>`).join('')}
+        <label class="tm-date ${isQuick ? '' : 'on'}">📅 ${md(t.date)}<input type="date" id="td" value="${t.date}"></label></div></div>
+      ${t.repeat === 'none' ? `<div class="tm-row"><span class="tm-l">天數</span><div class="tm-opts"><div class="tm-step"><button data-m="dminus" ${t.days <= 1 ? 'disabled' : ''}>−</button><b>${t.days} 天</b><button data-m="dplus">＋</button></div>
+        <span class="muted" style="font-size:13px">${t.days > 1 ? `${md(t.date)} ～ ${md(endOf(t))}` : ''}</span></div></div>` : ''}
+      <div class="tm-row"><span class="tm-l">時間</span><div class="tm-opts"><button class="${!timeOn ? 'on' : ''}" data-m="allday">全天</button><button class="${timeOn ? 'on' : ''}" data-m="timeon">指定時間</button>
+        ${timeOn ? `<input type="time" id="ttime" class="tm-time" value="${t.time || '09:00'}">` : ''}</div></div>
+      ${timeOn ? `<div class="tm-row"><span class="tm-l">長度</span><div class="tm-opts">${DUR.map(([v, l]) => `<button class="${t.dur === v ? 'on' : ''}" data-dur="${v}">${l}</button>`).join('')}${DUR.some(d => d[0] === t.dur) ? '' : `<button class="on">${t.dur}分</button>`}</div></div>` : ''}
+      <button class="tm-more" data-m="more">${more ? '▾' : '▸'} 更多選項<span class="muted">重複・期限・備忘・子任務・分類</span></button>
+      ${more ? `<div class="tm-moreb">
+        <div class="tm-row top"><span class="tm-l">重複</span><div class="tm-opts">${R.map(([k, l]) => `<button data-rep="${k}" class="${t.repeat === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+        <div class="tm-row"><span class="tm-l">期限</span><div class="tm-opts"><label class="tm-date ${t.due ? 'on' : ''}">${t.due ? '⏰ ' + md(t.due) : '設定期限'}<input type="date" id="tdue" value="${t.due}"></label>${t.due ? '<button data-m="nodue">清除</button>' : ''}</div></div>
+        <div class="tm-row top"><span class="tm-l">備忘</span><textarea class="field" id="tnote" rows="2" style="flex:1">${esc(t.note)}</textarea></div>
+        <div class="tm-row top"><span class="tm-l">子任務</span><div class="subs" style="flex:1">${t.subs.map((s, i) => `<div><button class="chk ${s.done ? 'on' : ''}" data-sub="${i}"></button><input type="text" data-subt="${i}" value="${esc(s.t)}"><button class="muted" data-subdel="${i}">×</button></div>`).join('')}
+          <div><span style="width:20px"></span><input type="text" id="newsub" placeholder="＋ 子任務，按 Enter"></div></div></div>
+        <div class="tm-row"><span class="tm-l">分類</span><input class="field" id="ttags" value="${esc(t.tags.join(', '))}" placeholder="工作, 生活（逗號分隔）" style="flex:1"></div></div>` : ''}
+      <button class="tm-save" data-m="save">${orig ? '儲存' : '新增'}</button>`;
+    if (!orig && !t.title) $('#tt').focus();
+    $('#td').onchange = e => { sync(); if (e.target.value) t.date = e.target.value; draw(); };
+    if ($('#tdue')) $('#tdue').onchange = e => { sync(); t.due = e.target.value; draw(); };
   };
   const sync = () => {
-    t.title = $('#tt').value.trim(); t.date = $('#td').value || today(); t.due = $('#tdue').value; t.time = $('#ttime').value;
-    t.dur = +$('#tdur').value || 60; t.note = $('#tnote').value; t.tags = $('#ttags').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+    t.title = $('#tt').value.trim();
+    if ($('#ttime')) t.time = $('#ttime').value;
+    if ($('#tnote')) t.note = $('#tnote').value;
+    if ($('#ttags')) t.tags = $('#ttags').value.split(/[,，]/).map(s => s.trim()).filter(Boolean);
     $$('[data-subt]').forEach(i => t.subs[+i.dataset.subt].t = i.value);
   };
   openModal(draw, e => {
@@ -682,22 +724,29 @@ function openTodo(id, preset = {}) {
     const m = b.dataset.m;
     if (m === 'close') return closeModal();
     if (m === 'save') {
-      if (!t.title) return toast('請輸入內容');
+      if (!t.title) { toast('請輸入內容'); $('#tt').focus(); return; }
+      if (!timeOn) t.time = ''; if (t.repeat !== 'none') t.days = 1;
       if (orig) Object.assign(orig, t); else DB.d.todos.push(t);
       DB.save(); closeModal(); render(); return;
     }
-    if (m === 'del') { if (confirm('刪除這個 TO-DO？')) { DB.d.todos = DB.d.todos.filter(x => x.id !== id); DB.save(); closeModal(); render(); } return; }
+    if (m === 'del') { if (confirm('刪除這個項目？')) { DB.d.todos = DB.d.todos.filter(x => x.id !== id); DB.save(); closeModal(); render(); } return; }
     if (m === 'star') t.star = !t.star;
-    if (m === 'd0') t.date = today();
-    if (m === 'd1') t.date = addDays(today(), 1);
+    if (b.dataset.date) t.date = b.dataset.date;
+    if (b.dataset.col !== undefined) t.color = b.dataset.col;
+    if (m === 'dplus') t.days = Math.min(60, t.days + 1);
+    if (m === 'dminus') t.days = Math.max(1, t.days - 1);
+    if (m === 'allday') timeOn = false;
+    if (m === 'timeon') { timeOn = true; t.time = t.time || '09:00'; }
+    if (b.dataset.dur) t.dur = +b.dataset.dur;
+    if (m === 'more') more = !more;
     if (m === 'nodue') t.due = '';
-    if (m === 'notime') t.time = '';
     if (b.dataset.rep) t.repeat = b.dataset.rep;
     if (b.dataset.sub) t.subs[+b.dataset.sub].done = !t.subs[+b.dataset.sub].done;
     if (b.dataset.subdel) t.subs.splice(+b.dataset.subdel, 1);
     draw();
   }, e => {
     if (e.key === 'Enter' && e.target.id === 'newsub' && e.target.value.trim()) { e.preventDefault(); sync(); t.subs.push({ t: e.target.value.trim(), done: false }); draw(); $('#newsub').focus(); }
+    else if (e.key === 'Enter' && e.target.id === 'tt') { e.preventDefault(); e.target.blur(); }
   });
 }
 function openModal(draw, onClick, onKey) {
@@ -853,29 +902,31 @@ function viewMonth() {
   for (let i = 0; i < weeks * 7; i++) {
     const d = addDays(start, i), dt = parse(d), w = dt.getDay(), e = DB.d.journal['daily:' + d], j = e && (e.done || e.ink?.length || e.page?.length);
     const rs = ranges.filter(r => r.start <= d && r.end >= d).map(r => `<div class="mev r" style="background:${r.color}">${r.start === d || w === 0 ? esc(r.title) : '&nbsp;'}</div>`);
-    const ts = todosOn(d, false).sort((a, b) => (a.time || '') < (b.time || '') ? -1 : 1).map(t => `<div class="mev ${isDone(t, d) ? 'done' : ''}">${t.time && !small ? `<small>${t.time}</small> ` : ''}${esc(t.title)}</div>`);
+    const tl = todosOn(d, false).sort((a, b) => ((b.days || 1) > 1) - ((a.days || 1) > 1) || ((a.time || '') < (b.time || '') ? -1 : 1));
+    const ts = tl.map(t => { const multi = t.repeat === 'none' && t.days > 1, first = d === t.date || w === 0;
+      return `<div class="mev ${multi ? 'r' : ''} ${t.color ? 'c' : ''} ${isDone(t, d) ? 'done' : ''}" style="${t.color ? `background:${t.color}` : ''}">${multi && !first ? '&nbsp;' : `${t.time && !small ? `<small>${t.time}</small> ` : ''}${esc(t.title)}`}</div>`; });
     const all = [...rs, ...ts], shown = all.slice(0, cap).join('') + (all.length > cap ? `<div class="mev more">+${all.length - cap}</div>` : '');
     cells += `<div class="mday ${d.slice(0, 7) !== ym ? 'o' : ''} ${d === td ? 'td' : ''} ${d === sel ? 'sel' : ''}" data-act="mday" data-d="${d}"><div class="n"><b style="${w === 0 ? 'color:var(--red)' : w === 6 ? 'color:var(--blue)' : ''}">${dt.getDate()}</b>${j ? '<i title="有寫每日手帳"></i>' : ''}</div>${shown}</div>`;
   }
   const sd = parse(sel), items = todosOn(sel, false).sort((a, b) => (a.time || '') < (b.time || '') ? -1 : 1), srs = ranges.filter(r => r.start <= sel && r.end >= sel);
   return `<div class="wtool"><div class="seg"><button class="on">月</button><button data-act="schedtab" data-k="week">週</button><button data-act="schedtab" data-k="year">年曆</button></div>
-    <span style="flex:1"></span><button class="pill" data-act="mtoday">今天</button><button class="iconbtn" data-act="mshift" data-n="-1">‹</button><h2 class="serif">${y} 年 ${m} 月</h2><button class="iconbtn" data-act="mshift" data-n="1">›</button></div>
+    <span style="flex:1"></span><button class="pill" data-act="mtoday">今天</button><button class="iconbtn" data-act="mshift" data-n="-1">‹</button><h2 class="serif">${y}年${m}月</h2><button class="iconbtn" data-act="mshift" data-n="1">›</button></div>
   <div class="mwrap"><div class="card" style="padding:12px"><div class="mgrid">${[...WD].map((w, i) => `<div class="wd" style="${i === 0 ? 'color:var(--red)' : i === 6 ? 'color:var(--blue)' : ''}">${w}</div>`).join('')}${cells}</div></div>
     <aside class="card"><div class="ch"><b>${sd.getMonth() + 1}月${sd.getDate()}日（${WD[sd.getDay()]}）</b><button class="pill dark" data-act="mnew">＋ 新增</button></div>
       ${srs.map(r => `<div class="mev r" data-act="editrange" data-id="${r.id}" style="background:${r.color};font-size:13px;padding:4px 8px;margin-bottom:6px;cursor:pointer;color:#2a2723">${esc(r.title)}・${r.start.slice(5).replace('-', '/')}～${r.end.slice(5).replace('-', '/')}</div>`).join('')}
-      ${items.length ? `<ul class="mlist">${items.map(t => `<li data-act="edittodo" data-id="${t.id}"><span class="tm">${t.time || '全天'}</span><span style="${isDone(t, sel) ? 'text-decoration:line-through;opacity:.5' : ''}">${esc(t.title)}</span></li>`).join('')}</ul>` : '<p class="muted" style="font-size:14px">這天沒有行程。</p>'}
+      ${items.length ? `<ul class="mlist">${items.map(t => `<li data-act="edittodo" data-id="${t.id}"><span class="tm">${t.time || '全天'}</span><i class="mdot" style="background:${t.color || 'var(--line)'}"></i><span style="${isDone(t, sel) ? 'text-decoration:line-through;opacity:.5' : ''}">${esc(t.title)}</span></li>`).join('')}</ul>` : '<p class="muted" style="font-size:14px">這天沒有行程。</p>'}
       <div class="opts" style="margin-top:12px"><button class="pill" data-act="mjournal" data-d="${sel}">打開這天的日記</button></div></aside></div>
-  <p class="muted" style="font-size:13px">點日期查看當天行程，再點「＋ 新增」。長期間（例如出國）可以在「年曆」框選。</p>`;
+  <p class="muted" style="font-size:13px">點日期查看當天行程，再點「＋ 新增」。多天的行程在新增時調整「天數」，選顏色就會以那個顏色標在月曆上。</p>`;
 }
 function viewWeek() {
   const ws = weekStart(S.date), days = [...Array(7)].map((_, i) => addDays(ws, i)), td = today();
   const pri = DB.d.weekPri[ws] || [];
-  const timed = d => todosOn(d, false).filter(t => t.time).map(t => { const [h, m] = t.time.split(':').map(Number); const top = (h * 60 + m) * 0.8, hgt = Math.max(20, (t.dur || 60) * 0.8 - 2); return `<div class="ev ${isDone(t, d) ? 'done' : ''}" style="top:${top}px;height:${hgt}px" data-act="edittodo" data-id="${t.id}">${t.time} ${esc(t.title)}</div>`; }).join('');
+  const timed = d => todosOn(d, false).filter(t => t.time).map(t => { const [h, m] = t.time.split(':').map(Number); const top = (h * 60 + m) * 0.8, hgt = Math.max(20, (t.dur || 60) * 0.8 - 2); return `<div class="ev ${isDone(t, d) ? 'done' : ''}" style="${t.color ? `background:${t.color};color:#2a2723;` : ''}top:${top}px;height:${hgt}px" data-act="edittodo" data-id="${t.id}">${t.time} ${esc(t.title)}</div>`; }).join('');
   const wk = DB.d.todos.filter(t => days.some(d => occurs(t, d)));
   return `<div class="wtool"><div class="seg"><button data-act="schedtab" data-k="month">月</button><button class="on">週</button><button data-act="schedtab" data-k="year">年曆</button></div><span style="flex:1"></span><button class="iconbtn" data-act="week" data-n="-1">‹</button><h2 class="serif">${parse(ws).getMonth() + 1}月${parse(ws).getDate()}日 ～ ${parse(days[6]).getMonth() + 1}月${parse(days[6]).getDate()}日</h2><button class="iconbtn" data-act="week" data-n="1">›</button><button class="pill" data-act="gotoday">今天</button></div>
   <div class="week"><div class="wgrid">
     <div class="whead"><div></div>${days.map((d, i) => `<div class="${d === td ? 'td' : ''}"><small style="color:${i === 0 ? 'var(--red)' : i === 6 ? 'var(--blue)' : ''}">${WD[i]}</small><b>${parse(d).getDate()}</b></div>`).join('')}</div>
-    <div class="allday"><div class="muted" style="border:0;font-size:11px;text-align:right;padding-right:6px">全天</div>${days.map(d => `<div>${todosOn(d, false).filter(t => !t.time).map(t => `<span data-act="edittodo" data-id="${t.id}" style="${isDone(t, d) ? 'text-decoration:line-through;opacity:.5' : ''}">${esc(t.title)}</span>`).join('')}</div>`).join('')}</div>
+    <div class="allday"><div class="muted" style="border:0;font-size:11px;text-align:right;padding-right:6px">全天</div>${days.map(d => `<div>${todosOn(d, false).filter(t => !t.time).map(t => `<span data-act="edittodo" data-id="${t.id}" style="${t.color ? `background:${t.color};color:#2a2723;` : ''}${isDone(t, d) ? 'text-decoration:line-through;opacity:.5' : ''}">${esc(t.title)}</span>`).join('')}</div>`).join('')}</div>
     <div class="wbody" id="wbody"><div class="wcols">
       <div>${[...Array(24)].map((_, h) => `<div class="hcell">${h ? h : ''}</div>`).join('')}</div>
       ${days.map(d => `<div class="dcol">${[...Array(24)].map((_, h) => `<div class="slot" data-slot="${d}" data-h="${h}"></div>`).join('')}${timed(d)}${d === td ? `<div class="now" style="top:${(new Date().getHours() * 60 + new Date().getMinutes()) * 0.8}px"></div>` : ''}</div>`).join('')}
@@ -895,7 +946,7 @@ function viewTodo() {
   if (f === 'star') list = list.filter(t => t.star);
   if (f === 'done') list = list.filter(t => t.repeat === 'none' && t.done);
   list.sort((a, b) => a.date < b.date ? -1 : 1);
-  const groups = [['逾期', t => t.repeat === 'none' && !t.done && t.date < td], ['今天', t => occurs(t, td) && !(t.repeat === 'none' && t.date < td)], ['之後', t => t.date > td && t.repeat === 'none'], ['重複', t => t.repeat !== 'none' && !occurs(t, td)], ['其他', () => true]];
+  const groups = [['逾期', t => t.repeat === 'none' && !t.done && endOf(t) < td], ['今天', t => occurs(t, td) && !(t.repeat === 'none' && t.date < td)], ['之後', t => t.date > td && t.repeat === 'none'], ['重複', t => t.repeat !== 'none' && !occurs(t, td)], ['其他', () => true]];
   const used = new Set();
   const html = groups.map(([name, fn]) => { const items = list.filter(t => !used.has(t.id) && fn(t)); items.forEach(t => used.add(t.id)); return items.length ? `<div class="card"><div class="label" style="margin-bottom:6px">${name}</div><ul class="todos">${items.map(t => todoLi(t, t.repeat === 'none' ? t.date : td).replace('<div class="meta">', `<div class="meta">${t.repeat === 'none' ? fmtMD(t.date) + ' · ' : ''}`)).join('')}</ul></div>` : ''; }).join('');
   return `<div class="ch"><h1 class="serif" style="margin:0">TO-DO</h1><button class="pill dark" data-act="newtodo">＋ 新增</button></div>
@@ -1346,7 +1397,7 @@ function editPageText(it, isNew, done) {
     if (b.dataset.m === 'save') { const L = pageOf(S.pDate, true); if (!it.text.trim()) { if (!isNew) L.splice(L.indexOf(it), 1); } else if (isNew) { L.push(it); S.pSel = it.id; } DB.save(); closeModal(); done ? done() : render(); }
   });
 }
-const APP_VER = '12.25-2';
+const APP_VER = '12.25-3';
 after.runner = () => setupPage();
 function setupPage() { if ($('#jpage')) { paintPageInk(); PH.hydrate($('#jpage')); } }
 after.diary = setupPage;
